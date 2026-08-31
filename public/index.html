@@ -250,6 +250,7 @@ td.r,th.r{text-align:right}
               <button class="ftab" onclick="setFilter('Azhaan')">Azhaan</button>
               <button class="ftab" onclick="setFilter('Nazim')">Nazim</button>
               <button class="ftab" onclick="setFilter('Priyanka')">Priyanka</button>
+              <button class="ftab" onclick="setFilter('Sneha')">Sneha</button>
             </div>
           </div>
           <div class="table-wrap"><table>
@@ -285,6 +286,7 @@ td.r,th.r{text-align:right}
               <option value="Azhaan">Azhaan</option>
               <option value="Nazim">Nazim</option>
               <option value="Priyanka">Priyanka</option>
+              <option value="Sneha">Sneha</option>
             </select>
           </div>
           <div><label class="ctrl-label">View</label>
@@ -335,6 +337,7 @@ td.r,th.r{text-align:right}
                 <option value="Azhaan">Azhaan</option>
                 <option value="Nazim">Nazim</option>
                 <option value="Priyanka">Priyanka</option>
+<option value="Sneha">Sneha</option>
               </select>
             </div>
             <div class="report-section">
@@ -384,9 +387,9 @@ td.r,th.r{text-align:right}
 </div>
 
 <script>
-const ALLOWED_EMAILS=['yogesh.gautam01@codingninjas.com','priyanka.jaiswal@codingninjas.com','mohd.nazim@codingninjas.com','azhaan.yezdani@codingninjas.com','harsh.agarwal@codingninjas.com'];
-const MANAGERS=['Azhaan','Nazim','Priyanka'];
-const TL_COLORS={'Azhaan':'#087f8c','Nazim':'#b7791f','Priyanka':'#7c3aed'};
+const ALLOWED_EMAILS=['yogesh.gautam01@codingninjas.com','priyanka.jaiswal@codingninjas.com','mohd.nazim@codingninjas.com','azhaan.yezdani@codingninjas.com','harsh.agarwal@codingninjas.com','sneha.s@codingninjas.com'];
+const MANAGERS=['Azhaan','Nazim','Priyanka','Sneha'];
+const TL_COLORS={'Azhaan':'#087f8c','Nazim':'#b7791f','Priyanka':'#7c3aed','Sneha':'#2563eb'};
 
 const fmt=v=>new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(v||0);
 const fmtAch=v=>{const n=Number(v)||0;return n%1===0?n.toString():n.toFixed(1);};
@@ -621,7 +624,7 @@ function initTracker(){
 }
 
 // ── WoW Projection ───────────────────────────────────────────
-const PROJ_TARGET_PCT = { 'Azhaan': 1.00, 'Nazim': 1.20, 'Priyanka': 1.20 };
+const PROJ_TARGET_PCT = { 'Azhaan': 1.00, 'Nazim': 1.00, 'Priyanka': 1.00, 'Sneha': 1.20 };
 function getWorkingDaysInWeek(year, month, fromDay, toDay) {
   let count = 0;
   for (let d = fromDay; d <= toDay; d++) {
@@ -682,38 +685,30 @@ function renderProjection() {
 
   const weeks = getWeeksForMonth(monthKey);
   const totalWorkingDays = weeks.reduce((a, w) => a + w.workingDays, 0);
-  const managers = ['Azhaan', 'Nazim', 'Priyanka'];
-
+const managers = ['Azhaan', 'Nazim', 'Priyanka', 'Sneha'];
   // Destroy old charts
   Object.values(projCharts).forEach(c => c.destroy());
   projCharts = {};
 
  const OVERALL_TARGET_PCT = 1.00;
- const allManagers = ['Azhaan', 'Nazim', 'Priyanka'];
-
+const allManagers = ['Azhaan', 'Nazim', 'Priyanka', 'Sneha'];
   // ── Overall section ──────────────────────────────────────
   const overallMomRows = allManagers.map(m => state.mom.find(r => r.month === monthKey && r.manager === m)).filter(Boolean);
   const overallMonthlyTarget = overallMomRows.reduce((a, r) => a + r.target, 0);
   const overallGoalTarget = overallMonthlyTarget * OVERALL_TARGET_PCT;
 
-let overallCumDeficit = 0;
-const overallWeekData = weeks.map((w, i) => {
-const futureWD = weeks.slice(i + 1).reduce((a, ww) => a + ww.workingDays, 0);
-const baseTarget = totalWorkingDays > 0 ? (overallGoalTarget * w.workingDays / totalWorkingDays) : 0;
-const deficitShare = overallCumDeficit * (w.workingDays / Math.max(1, w.workingDays + futureWD));
-const weekTarget = baseTarget + deficitShare;
+  const overallWeekData = weeks.map((w, i) => {
+const weekTarget = totalWorkingDays > 0 ? (overallGoalTarget * w.workingDays / totalWorkingDays) : 0;
 const complete = isWeekComplete(monthKey, w.to);
 const inProgress = isWeekInProgress(monthKey, w.from, w.to);
 const actual = (complete || inProgress) ? getWeeklyActual(state.sales, monthKey, null, w.from, w.to) : null;
 let deficit = 0, status = 'upcoming';
 if (complete) {
 deficit = actual - weekTarget;
-if (deficit < 0) overallCumDeficit += Math.abs(deficit);
 status = actual >= weekTarget ? 'ahead' : 'behind';
 } else if (inProgress) { status = 'inprogress'; }
 return { ...w, weekTarget, actual, deficit, status, complete, inProgress };
 });
-
   const overallTotalActual = overallWeekData.reduce((a, w) => a + (w.actual || 0), 0);
   const overallStatus = overallTotalActual >= overallGoalTarget ? 'good' : overallTotalActual >= overallGoalTarget * 0.75 ? 'warn' : 'bad';
 
@@ -773,12 +768,8 @@ return { ...w, weekTarget, actual, deficit, status, complete, inProgress };
     const goalTarget = monthlyTarget * PROJ_TARGET_PCT[manager];
 
     // Build week data with deficit carry-forward
-let cumDeficit = 0;
 const weekData = weeks.map((w, i) => {
-const futureWD = weeks.slice(i + 1).reduce((a, ww) => a + ww.workingDays, 0);
-const baseTarget = totalWorkingDays > 0 ? (goalTarget * w.workingDays / totalWorkingDays) : 0;
-const deficitShare = cumDeficit * (w.workingDays / Math.max(1, w.workingDays + futureWD));
-const weekTarget = baseTarget + deficitShare;
+const weekTarget = totalWorkingDays > 0 ? (goalTarget * w.workingDays / totalWorkingDays) : 0;
 const complete = isWeekComplete(monthKey, w.to);
 const inProgress = isWeekInProgress(monthKey, w.from, w.to);
 const actual = (complete || inProgress) ? getWeeklyActual(state.sales, monthKey, manager, w.from, w.to) : null;
@@ -786,12 +777,11 @@ let deficit = 0;
 let status = 'upcoming';
 if (complete) {
 deficit = actual - weekTarget;
-if (deficit < 0) cumDeficit += Math.abs(deficit);
 status = actual >= weekTarget ? 'ahead' : 'behind';
 } else if (inProgress) {
 status = 'inprogress';
 }
-return { ...w, baseTarget, weekTarget, actual, deficit, status, complete, inProgress };
+return { ...w, weekTarget, actual, deficit, status, complete, inProgress };
 });
 
     // Cumulative lines for chart
@@ -892,22 +882,20 @@ projCharts['Overall'] = new Chart(document.getElementById('projChart_Overall'), 
     const weeks = getWeeksForMonth(monthKey);
     const goalTarget = momRow.target * PROJ_TARGET_PCT[manager];
     const totalWorkingDays = weeks.reduce((a, w) => a + w.workingDays, 0);
-    let carry = 0, cumActual = 0, cumProj = 0;
-    const labels = [], projData = [], actualData = [], flatData = [];
-    weeks.forEach((w, i) => {
-      const base = totalWorkingDays > 0 ? goalTarget * w.workingDays / totalWorkingDays : 0;
-      const wt = base + carry;
-      const complete = isWeekComplete(monthKey, w.to);
-      const inProgress = isWeekInProgress(monthKey, w.from, w.to);
-      const actual = (complete || inProgress) ? getWeeklyActual(state.sales, monthKey, manager, w.from, w.to) : null;
-      cumProj += wt;
-      if (actual !== null) cumActual += actual;
-      if (complete) carry = actual < wt ? wt - actual : 0;
-      labels.push(w.label);
-      projData.push(Number(cumProj.toFixed(2)));
-      actualData.push(actual !== null ? Number(cumActual.toFixed(2)) : null);
-      flatData.push(Number((goalTarget * (i + 1) / weeks.length).toFixed(2)));
-    });
+    let cumActual = 0, cumProj = 0;
+const labels = [], projData = [], actualData = [], flatData = [];
+weeks.forEach((w, i) => {
+  const wt = totalWorkingDays > 0 ? goalTarget * w.workingDays / totalWorkingDays : 0;
+  const complete = isWeekComplete(monthKey, w.to);
+  const inProgress = isWeekInProgress(monthKey, w.from, w.to);
+  const actual = (complete || inProgress) ? getWeeklyActual(state.sales, monthKey, manager, w.from, w.to) : null;
+  cumProj += wt;
+  if (actual !== null) cumActual += actual;
+  labels.push(w.label);
+  projData.push(Number(cumProj.toFixed(2)));
+  actualData.push(actual !== null ? Number(cumActual.toFixed(2)) : null);
+  flatData.push(Number(cumProj.toFixed(2)));
+});
 
     const chartId = `projChart_${manager}`;
     const ctx = document.getElementById(chartId);

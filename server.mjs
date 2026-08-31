@@ -139,7 +139,7 @@ function parseBDE(rows) {
 }
 
 async function dashboardData() {
-  const MANAGERS = ["Azhaan", "Nazim", "Priyanka"];
+const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha"];
   const [momRows, bdeRows, ...rawTabs] = await Promise.all([
     loadSheetCsv("Rebuilt MOM").then(parseMOM),
     loadSheetCsv("Rebuilt BDE Rankings").then(parseBDE),
@@ -173,17 +173,28 @@ async function dashboardData() {
       const dpRaw = clean(row[8]||"").toLowerCase().replace(/,/g,'').replace(/\s+/g,'');
       const dpMul = dpRaw.endsWith('k') ? 1000 : 1;
       const dpAmount = (parseFloat(dpRaw.endsWith('k') ? dpRaw.slice(0,-1) : dpRaw) || 0) * dpMul;
-      let orderCount = 0;
-      if (totalAmount < 100000) { orderCount = 0.5; }
-      else if (bucket === "Down Payment") {
-        if (dpAmount === 5000) orderCount = 1;
-        else if (dpAmount === 1000) orderCount = 0.8;
-        else if (dpAmount === 2500) orderCount = 0.5;
-        else orderCount = 0;
-      } else if (bucket === "Complete/RFD") { orderCount = 1; }
-      const counsellor = clean(row[1] || "");
-      const isAzhaanSelfSale = manager === "Azhaan" && counsellor.toLowerCase().trim() === "azhaan";
-      const achievement = isAzhaanSelfSale ? 0 : orderCount;
+let orderCount = 0;
+if (bucket === "Complete/RFD") {
+  // Achievement rule for completed orders (Full payment / Manual payment):
+  if (totalAmount < 100000) {
+    orderCount = 0.5;                    // under ₹1L → 0.5 (regardless of DP)
+  } else if (dpAmount === 5000) {
+    orderCount = 1;                      // DP ₹5,000 → 1
+  } else if (dpAmount === 1000) {
+    orderCount = 0.8;                    // DP ₹1,000 → 0.8
+  } else {
+    orderCount = 1;                      // ₹1,000 < DP < ₹5,000 → 1
+  }
+}
+// Down Payment / Loan / Other rows → achievement 0 (DP alone is not an order)
+// "Other" / "Loan In Progress" / "Refund Requested" → achievement = 0
+// "Other" / "Loan In Progress" / "Refund Requested" → achievement = 0 (they're not counted)
+     const counsellor = clean(row[1] || "");
+// Own self-booked orders don't count toward achievement for Azhaan, Nazim & Priyanka.
+// Sneha's individual orders DO count (she's not in the exclusion list).
+const isSelfSale = ["azhaan", "nazim", "priyanka"].includes(manager.toLowerCase())
+  && counsellor.toLowerCase().trim() === manager.toLowerCase();
+const achievement = isSelfSale ? 0 : orderCount;
       sales.push({ date: dateRaw, month, manager, counsellor, learner: clean(row[2]||""), amount: totalAmount, dpAmount, bucket, status: statusRaw, orderCount, achievement });
     }
   });
@@ -213,7 +224,25 @@ async function dashboardData() {
     const bdeSub = bdeRows.filter(b => b.month === mom.month && b.manager === mom.manager);
     mom.completedAmount = bdeSub.reduce((a, b) => a + b.completedAmount, 0);
   });
-
+// ── Recompute RFD & Achievement for ALL managers (server-side) ──
+// RFD = count of rows with status full payment received / manual payment (each = 1).
+// Achievement = sum of weighted achievement per row (self-sales already zeroed above).
+// This keeps both columns consistent, for every manager including Sneha.
+momRows.forEach(mom => {
+  const rows = sales.filter(s => s.month === mom.month && s.manager === mom.manager);
+  mom.complete = rows.filter(s => s.bucket === 'Complete/RFD').length;   // RFD count
+  mom.achievement = rows.reduce((a, s) => a + s.achievement, 0);         // weighted achievement
+  if (mom.target) mom.achievementPct = mom.achievement / mom.target;
+  const remainingDays = mom.totalWorkingDays - mom.workingDaysElapsed;
+  mom.mtdDeficit = Math.max(0, mom.targetTillDate - mom.achievement);
+  mom.requiredDrr = remainingDays > 0 ? Math.max(0, mom.target - mom.achievement) / remainingDays : 0;
+});
+// Zero out the manager's own BDE row (their self-booked orders don't count there either)
+bdeRows.forEach(bde => {
+  const self = ["azhaan", "nazim", "priyanka"].includes((bde.manager || "").toLowerCase())
+    && (bde.counsellor || "").toLowerCase().trim() === (bde.manager || "").toLowerCase();
+  if (self) { bde.achievement = 0; bde.achievementPct = 0; }
+});
   const months = [...new Set(momRows.map(r => r.month))].sort();
   const latestMonth = months.at(-1);
   return { generatedAt: new Date().toISOString(), dataSource: "Rebuilt MOM + Rebuilt BDE Rankings (live)", latestMonth, latestMonthLabel: monthLabel(latestMonth), months, momRows, bdeRows, sales };
