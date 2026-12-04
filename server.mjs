@@ -139,7 +139,7 @@ function parseBDE(rows) {
 }
 
 async function dashboardData() {
-const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha"];
+const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aakash"];
   const [momRows, bdeRows, ...rawTabs] = await Promise.all([
     loadSheetCsv("Rebuilt MOM").then(parseMOM),
     loadSheetCsv("Rebuilt BDE Rankings").then(parseBDE),
@@ -175,26 +175,41 @@ const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha"];
       const dpAmount = (parseFloat(dpRaw.endsWith('k') ? dpRaw.slice(0,-1) : dpRaw) || 0) * dpMul;
 let orderCount = 0;
 if (bucket === "Complete/RFD") {
-  // Achievement rule for completed orders (Full payment / Manual payment):
-  if (totalAmount < 100000) {
-    orderCount = 0.5;                    // under ₹1L → 0.5 (regardless of DP)
-  } else if (dpAmount === 5000) {
-    orderCount = 1;                      // DP ₹5,000 → 1
-  } else if (dpAmount === 1000) {
-    orderCount = 0.8;                    // DP ₹1,000 → 0.8
+  if (["aman"].includes(manager.toLowerCase())) {
+    // ── Students rules (DP-independent) ──
+    if (totalAmount < 50000) {
+      orderCount = 0.25;                 // < ₹50k → 0.25
+    } else if (totalAmount < 91000) {
+      orderCount = 1;                    // ₹50k – ₹91k → 1
+    } else {
+      orderCount = 2;                    // ₹91k – ₹150k → 2
+    }
+  } else if (manager.toLowerCase() === "aakash") {
+    // ── FDE rules (amount-based only, DP doesn't matter) ──
+    if (totalAmount >= 80000) {
+      orderCount = 1;                    // ≥ ₹80k → 1
+    } else {
+      orderCount = 0.5;                  // < ₹80k → 0.5
+    }
   } else {
-    orderCount = 1;                      // ₹1,000 < DP < ₹5,000 → 1
+    // ── JB rules (existing) ──
+    if (totalAmount < 100000) {
+      orderCount = 0.5;
+    } else if (dpAmount === 5000) {
+      orderCount = 1;
+    } else if (dpAmount === 1000) {
+      orderCount = 0.8;
+    } else {
+      orderCount = 1;
+    }
   }
 }
 // Down Payment / Loan / Other rows → achievement 0 (DP alone is not an order)
-// "Other" / "Loan In Progress" / "Refund Requested" → achievement = 0
-// "Other" / "Loan In Progress" / "Refund Requested" → achievement = 0 (they're not counted)
      const counsellor = clean(row[1] || "");
 // Own self-booked orders don't count toward achievement for Azhaan, Nazim & Priyanka.
 // Sneha's individual orders DO count (she's not in the exclusion list).
-const isSelfSale = ["azhaan", "nazim", "priyanka"].includes(manager.toLowerCase())
-  && counsellor.toLowerCase().trim() === manager.toLowerCase();
-const achievement = isSelfSale ? 0 : orderCount;
+const achievement = ["azhaan", "nazim", "priyanka", "richard", "aman"].includes(manager.toLowerCase())
+&& counsellor.toLowerCase().trim() === manager.toLowerCase() ? 0 : orderCount;
       sales.push({ date: dateRaw, month, manager, counsellor, learner: clean(row[2]||""), amount: totalAmount, dpAmount, bucket, status: statusRaw, orderCount, achievement });
     }
   });
@@ -237,15 +252,52 @@ momRows.forEach(mom => {
   mom.mtdDeficit = Math.max(0, mom.targetTillDate - mom.achievement);
   mom.requiredDrr = remainingDays > 0 ? Math.max(0, mom.target - mom.achievement) / remainingDays : 0;
 });
-// Zero out the manager's own BDE row (their self-booked orders don't count there either)
+// Recalculate BDE achievement from sales + zero out self-booked orders
 bdeRows.forEach(bde => {
-  const self = ["azhaan", "nazim", "priyanka"].includes((bde.manager || "").toLowerCase())
-    && (bde.counsellor || "").toLowerCase().trim() === (bde.manager || "").toLowerCase();
-  if (self) { bde.achievement = 0; bde.achievementPct = 0; }
+  const bdeKey = (bde.counsellor || "").toLowerCase().trim();
+  const managerKey = (bde.manager || "").toLowerCase();
+  
+  // Find matching sales for this BDE in this month
+  const matchingSales = sales.filter(s => 
+    s.month === bde.month && 
+    s.manager === bde.manager &&
+    s.counsellor.toLowerCase().replace(/[^a-z ]/g, '').trim().split(' ')[0] === 
+    (bde.counsellorKey || '').toLowerCase().trim()
+  );
+  
+  // Recalculate achievement from sales (weighted achievement)
+  let recalculatedAch = matchingSales.reduce((a, s) => a + s.achievement, 0);
+  
+  // Zero out self-booked orders
+  const isSelf = ["azhaan", "nazim","Aakash", "priyanka", "richard", "aman"].includes(managerKey)
+    && bdeKey === managerKey;
+  
+  if (isSelf) {
+    bde.achievement = 0;
+  } else {
+    bde.achievement = recalculatedAch;
+  }
+  
+  // Recalculate ach%
+  if (bde.target > 0) bde.achievementPct = bde.achievement / bde.target;
+  else bde.achievementPct = bde.achievement > 0 ? 1 : 0;
 });
-  const months = [...new Set(momRows.map(r => r.month))].sort();
+  // Team rules (confirmed by Yogesh, 2026-11-04):
+  // Vivek was never on the team, so his rows never reach the dashboard.
+  // Sneha left the team; her numbers are valid only till Aug 2026 (2026-08).
+  const keepRow = (manager, month) => {
+    const m = String(manager || "").toLowerCase();
+    if (m === "vivek") return false;
+    if (m === "sneha" && month > "2026-08") return false;
+    if (m === "nazim" && month > "2026-11") return false;
+    return true;
+  };
+  const momRowsOut = momRows.filter(r => keepRow(r.manager, r.month));
+  const bdeRowsOut = bdeRows.filter(r => keepRow(r.manager, r.month));
+  const salesOut = sales.filter(r => keepRow(r.manager, r.month));
+  const months = [...new Set(momRowsOut.map(r => r.month))].sort();
   const latestMonth = months.at(-1);
-  return { generatedAt: new Date().toISOString(), dataSource: "Rebuilt MOM + Rebuilt BDE Rankings (live)", latestMonth, latestMonthLabel: monthLabel(latestMonth), months, momRows, bdeRows, sales };
+  return { generatedAt: new Date().toISOString(), dataSource: "Rebuilt MOM + Rebuilt BDE Rankings (live)", latestMonth, latestMonthLabel: monthLabel(latestMonth), months, momRows: momRowsOut, bdeRows: bdeRowsOut, sales: salesOut };
 }
 
 async function sendEmail(subject, htmlBody) {

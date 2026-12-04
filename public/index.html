@@ -8,14 +8,18 @@
 <style>
 :root{
   --ink:#14213d;--muted:#687386;--line:#dce3ed;--panel:#fff;--page:#f5f7fb;
-  --nav:#101828;--brand:#e53935;--green:#15803d;--amber:#b7791f;--red:#b42318;--teal:#087f8c;
+  --nav:#101828;--brand:#e53935;--green:#202220;--amber:#b7791f;--red:#b42318;--teal:#087f8c;
   --shadow:0 2px 12px rgba(18,32,58,.07);
 }
 @media(prefers-color-scheme:dark){
   :root{--ink:#e8ecf4;--muted:#8d97aa;--line:#2a3347;--panel:#1a2235;--page:#111827;--nav:#0a0f1a;}
 }
+body.dark{--ink:#e8ecf4;--muted:#8d97aa;--line:#2a3347;--panel:#1a2235;--page:#111827;--nav:#0a0f1a;}
+body.dark .rule-box{background:rgba(255,255,255,.06)}
+.theme-toggle{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:7px;background:rgba(255,255,255,.08);color:#a6b0c3;font-size:13px;cursor:pointer;transition:background .15s;border:none;font-family:inherit;width:100%;text-align:left;min-height:44px}
+.theme-toggle:hover{background:rgba(255,255,255,.14);color:#fff}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:var(--page);color:var(--ink);font-size:13px;line-height:1.5}
+body{font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:var(--page);color:var(--ink);font-size:15px;line-height:1.5}
 #loginScreen{position:fixed;inset:0;background:#101828;display:flex;align-items:center;justify-content:center;z-index:9999}
 .login-box{background:#1a2235;border:1px solid #2a3347;border-radius:16px;padding:40px 36px;width:100%;max-width:380px;text-align:center}
 .login-logo{width:52px;height:52px;background:var(--brand);border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;margin:0 auto 20px}
@@ -39,11 +43,11 @@ nav a:hover{background:rgba(255,255,255,.1);color:#fff}
 .mob-nav{display:none;background:var(--nav);padding:0 16px;overflow-x:auto;white-space:nowrap;border-bottom:1px solid #1e2d42}
 .mob-nav a{display:inline-block;color:#a6b0c3;text-decoration:none;padding:12px 14px;font-size:12px;font-weight:600;border-bottom:2px solid transparent;min-height:44px;line-height:20px}
 .mob-nav a:hover{color:#fff;border-bottom-color:var(--brand)}
-.content{padding:24px;display:grid;gap:18px;align-content:start}
+.content{padding:28px 32px;display:grid;gap:22px;align-content:start}
 .topbar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .eyebrow{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.05em;margin-bottom:4px}
-h1{font-size:24px;font-weight:700;color:var(--ink)}
-h2{font-size:16px;font-weight:600;color:var(--ink)}
+h1{font-size:28px;font-weight:700;color:var(--ink)}
+h2{font-size:18px;font-weight:600;color:var(--ink)}
 .controls{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
 .ctrl-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:5px}
 select,button{height:44px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px}
@@ -51,11 +55,11 @@ select{padding:0 28px 0 10px}
 button{padding:0 14px;cursor:pointer;font-weight:600}
 button.primary{background:var(--ink);color:var(--page);border-color:var(--ink)}
 button.sm{height:32px;font-size:11px;padding:0 10px}
-.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:var(--shadow)}
-.kpi-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.kpi-value{font-size:26px;font-weight:700;margin:6px 0 2px;line-height:1}
-.kpi-sub{font-size:11px;color:var(--muted)}
+.kpi-grid{display:block;gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 22px;box-shadow:var(--shadow);min-width:0;overflow:hidden}
+.kpi-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kpi-value{font-size:32px;font-weight:700;margin:8px 0 4px;line-height:1}
+.kpi-sub{font-size:13px;color:var(--muted);margin-top:4px}
 .panel-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:14px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:var(--shadow)}
 .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px;flex-wrap:wrap}
@@ -63,8 +67,8 @@ button.sm{height:32px;font-size:11px;padding:0 10px}
 .pill.live{background:#e6faf0;color:#15803d;border-color:#a3e6bc}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;min-width:480px}
-th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;font-size:12px}
-th{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+th,td{padding:14px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;font-size:14px}
+th{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 td.r,th.r{text-align:right}
 .bar-track{height:6px;border-radius:3px;background:#edf1f6;overflow:hidden;min-width:70px}
 .bar-fill{height:100%;border-radius:inherit}
@@ -124,6 +128,7 @@ td.r,th.r{text-align:right}
 
 @media(max-width:900px){
   .shell{grid-template-columns:1fr}.sidebar{display:none}.mob-nav{display:block}
+  .theme-toggle[style*="none"]{display:flex!important}
   .panel-row{grid-template-columns:1fr}.content{padding:14px;gap:14px}
   .report-layout{grid-template-columns:1fr}
 }
@@ -182,6 +187,7 @@ td.r,th.r{text-align:right}
       <a onclick="goTo('reportSection')">🛠 Custom Report</a>
       <a onclick="goTo('trendSection')">📈 Trend</a>
     </nav>
+        <button class="theme-toggle" onclick="toggleTheme()">🌙 <span id="themeLabel">Dark Mode</span></button>
     <div class="rule-box">
       <span>Source of truth</span>
       <strong>Google Sheet · Live</strong>
@@ -198,8 +204,9 @@ td.r,th.r{text-align:right}
       <a onclick="goTo('trackerSection')">📅 Daily</a>
       <a onclick="goTo('projectionSection')">🎯 WoW</a>
       <a onclick="goTo('reportSection')">🛠 Report</a>
-      <a onclick="goTo('trendSection')">📈 Trend</a>
+           <a onclick="goTo('trendSection')">📈 Trend</a>
     </div>
+    <button class="theme-toggle" style="margin:0 14px 8px;display:none" onclick="toggleTheme()">🌙 <span id="themeLabelM">Dark Mode</span></button>
 
     <div id="loadingState" class="loading"><div class="spinner"></div> Fetching live data…</div>
     <div id="errorState" style="display:none"></div>
@@ -217,7 +224,8 @@ td.r,th.r{text-align:right}
         </div>
       </div>
 
-      <div class="kpi-grid" id="kpiGrid" style="scroll-margin-top:20px"></div>
+            <div class="kpi-grid" id="kpiGrid" style="scroll-margin-top:20px"></div>
+      <div class="panel" id="funnelSection" style="scroll-margin-top:20px"></div>
 
       <div class="panel-row" id="momSection" style="scroll-margin-top:20px">
         <div class="panel">
@@ -246,11 +254,14 @@ td.r,th.r{text-align:right}
           <div class="panel-head">
             <div><p class="eyebrow">Leaderboard</p><h2>Top BDEs — Achievement %</h2></div>
             <div class="filter-tabs">
-              <button class="ftab active" onclick="setFilter('All')">All</button>
+                            <button class="ftab active" onclick="setFilter('All')">All</button>
               <button class="ftab" onclick="setFilter('Azhaan')">Azhaan</button>
               <button class="ftab" onclick="setFilter('Nazim')">Nazim</button>
               <button class="ftab" onclick="setFilter('Priyanka')">Priyanka</button>
               <button class="ftab" onclick="setFilter('Sneha')">Sneha</button>
+              <button class="ftab" onclick="setFilter('Richard')">Richard</button>
+              <button class="ftab" onclick="setFilter('Aakash')">Aakash</button>
+              <button class="ftab" onclick="setFilter('Aman')">Aman</button>
             </div>
           </div>
           <div class="table-wrap"><table>
@@ -273,7 +284,15 @@ td.r,th.r{text-align:right}
       <!-- Daily Tracker -->
       <div class="panel" id="trackerSection" style="scroll-margin-top:20px">
         <div class="panel-head"><div><p class="eyebrow">Daily Tracker</p><h2>Entries by TL per Day</h2></div></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-start">
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-start">
+          <div><label class="ctrl-label">Product</label>
+            <select id="trackerProduct" onchange="renderTracker()">
+              <option value="All">All</option>
+              <option value="JB">JB</option>
+              <option value="Students">Students</option>
+              <option value="FDE">FDE</option>
+            </select>
+          </div>
           <div><label class="ctrl-label">Primary Month</label><select id="trackerMonth" onchange="renderTracker()"></select></div>
           <div>
             <label class="ctrl-label">Compare Months</label>
@@ -287,6 +306,9 @@ td.r,th.r{text-align:right}
               <option value="Nazim">Nazim</option>
               <option value="Priyanka">Priyanka</option>
               <option value="Sneha">Sneha</option>
+              <option value="Richard">Richard</option>
+              <option value="Aakash">Aakash</option>
+              <option value="Aman">Aman</option>
             </select>
           </div>
           <div><label class="ctrl-label">View</label>
@@ -332,13 +354,14 @@ td.r,th.r{text-align:right}
             </div>
             <div class="report-section">
               <div class="report-section-title">Team Filter</div>
-              <select id="reportTeam" onchange="refreshBdeChecklist()">
+               <select id="reportTeam" onchange="refreshBdeChecklist()">
                 <option value="All">All Teams</option>
                 <option value="Azhaan">Azhaan</option>
                 <option value="Nazim">Nazim</option>
                 <option value="Priyanka">Priyanka</option>
-<option value="Sneha">Sneha</option>
-              </select>
+                <option value="Sneha">Sneha</option>
+                <option value="Aman">Aman</option>
+                </select>
             </div>
             <div class="report-section">
               <div class="report-section-title" style="display:flex;justify-content:space-between">
@@ -376,10 +399,34 @@ td.r,th.r{text-align:right}
         </div>
       </div>
 
-      <div class="panel" id="trendSection" style="scroll-margin-top:20px">
-        <div class="panel-head"><div><p class="eyebrow">History</p><h2>Monthly Achievement vs Target</h2></div></div>
-        <div style="position:relative;height:220px"><canvas id="trendChart"></canvas></div>
-        <div id="trendLegend" style="display:flex;gap:16px;margin-top:10px;font-size:11px;color:var(--muted)"></div>
+            <div class="panel" id="trendSection" style="scroll-margin-top:20px">
+        <div class="panel-head">
+          <div><p class="eyebrow">History</p><h2>Target vs Achievement</h2></div>
+          <div class="controls" style="gap:8px">
+            <div><label class="ctrl-label">View</label>
+              <select id="trendView" onchange="renderTrend(state.mom)">
+                <option value="cumulative">Cumulative</option>
+                <option value="vertical">By Vertical</option>
+              </select>
+            </div>
+            <div><label class="ctrl-label">Teams</label>
+              <select id="trendTeams" onchange="renderTrend(state.mom)" style="height:44px;padding:0 8px">
+                <option value="All">All Teams</option>
+                <option value="JB">JB</option>
+                <option value="Students">Students</option>
+                <option value="FDE">FDE</option>
+              </select>
+            </div>
+            <div><label class="ctrl-label">From</label>
+              <select id="trendFrom" onchange="renderTrend(state.mom)"></select>
+            </div>
+            <div><label class="ctrl-label">To</label>
+              <select id="trendTo" onchange="renderTrend(state.mom)"></select>
+            </div>
+          </div>
+        </div>
+        <div style="position:relative;height:300px"><canvas id="trendChart"></canvas></div>
+        <div id="trendLegend" style="display:flex;gap:18px;margin-top:12px;font-size:12px;color:var(--muted);flex-wrap:wrap"></div>
       </div>
 
     </div>
@@ -387,16 +434,31 @@ td.r,th.r{text-align:right}
 </div>
 
 <script>
-const ALLOWED_EMAILS=['yogesh.gautam01@codingninjas.com','priyanka.jaiswal@codingninjas.com','mohd.nazim@codingninjas.com','azhaan.yezdani@codingninjas.com','harsh.agarwal@codingninjas.com','sneha.s@codingninjas.com'];
-const MANAGERS=['Azhaan','Nazim','Priyanka','Sneha'];
-const TL_COLORS={'Azhaan':'#087f8c','Nazim':'#b7791f','Priyanka':'#7c3aed','Sneha':'#2563eb'};
-
+const ALLOWED_EMAILS=['yogesh.gautam01@codingninjas.com','priyanka.jaiswal@codingninjas.com','mohd.nazim@codingninjas.com','azhaan.yezdani@codingninjas.com','richard.daniel@codingninjas.com','aman.jaiswal@codingninjas.com','aakash.kumar@codingninjas.com'];
+const MANAGERS=['Azhaan','Nazim','Priyanka','Sneha','Aman','Richard','Aakash'];
+const TL_COLORS={'Azhaan':'#087f8c','Nazim':'#b7791f','Priyanka':'#7c3aed','Sneha':'#2563eb','Aman':'#059669','Richard':'#ea580c','Aakash':'#7c3aed'};
 const fmt=v=>new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(v||0);
 const fmtAch=v=>{const n=Number(v)||0;return n%1===0?n.toString():n.toFixed(1);};
 const pct=v=>(((v||0)*100).toFixed(1))+'%';
 const money=v=>'₹'+fmt(v);
 const clsPct=v=>v>=0.8?'good':v>=0.5?'warn':'bad';
 const barColor=v=>v>=0.8?'#15803d':v>=0.5?'#b7791f':'#087f8c';
+function animateValue(el,dur=900){
+  const target=Number(el.dataset.val||0);
+  if(isNaN(target)||target===0){el.textContent=el.dataset.raw||'0';return;}
+  const isMoney=el.dataset.raw&&el.dataset.raw.startsWith('₹');
+  const isPct=el.dataset.raw&&el.dataset.raw.endsWith('%');
+  const dec=target%1!==0?1:0;
+  const start=performance.now();
+  const step=now=>{
+    const p=Math.min((now-start)/dur,1);
+    const ease=1-Math.pow(1-p,3);
+    const cur=target*ease;
+    el.textContent=isMoney?'₹'+fmt(cur):isPct?cur.toFixed(1)+'%':fmtAch(cur);
+    if(p<1)requestAnimationFrame(step);else el.textContent=el.dataset.raw;
+  };
+  requestAnimationFrame(step);
+}
 function mlabel(k){if(!k||!k.includes('-'))return k;const[y,mo]=k.split('-').map(Number);return new Intl.DateTimeFormat('en',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,mo-1,1)));}
 function parseDateToTs(s){if(!s)return 0;const str=String(s).trim();const sep=str.includes('/')?'/':'-';const p=str.split(sep);if(p.length===3){const a=Number(p[0]),b=Number(p[1]),c=Number(p[2]);if(c>=1000)return new Date(c,b-1,a).getTime();if(a>=1000)return new Date(a,b-1,c).getTime();}const d=new Date(str);return isNaN(d)?0:d.getTime();}
 
@@ -451,30 +513,136 @@ function renderAll(months){
   document.getElementById('eyebrow').textContent=`Sales Desk · ${mlabel(state.month)}`;
   const mMom=state.mom.filter(r=>r.month===state.month);
   const mBde=state.bde.filter(r=>r.month===state.month);
-  renderKPI(mMom);renderMOM(mMom);renderPace(mMom);renderLeader(mBde);renderStatus(mMom);renderTrend(state.mom);
-  initTracker();initReport();initProjection();
+  renderKPI(mMom);renderFunnel(mMom);renderMOM(mMom);renderPace(mMom);renderLeader(mBde);renderStatus(mMom);renderTrend(state.mom);
+  initTrend();initTracker();initReport();initProjection();
 }
 
+const JB_MANAGERS=['Azhaan','Nazim','Priyanka','Sneha','Richard'];
+const STUDENTS_MANAGERS=['Aman'];
+const FDE_MANAGERS=['Aakash'];
+
+// Managers no longer on team (hide from dashboard for months after cutoff)
+const INACTIVE_MANAGERS = {
+  'Sneha': '2026-08',
+  'Nazim': '2026-11'
+};
+
+function isManagerActive(manager, month) {
+  const cutoff = INACTIVE_MANAGERS[manager];
+  if (!cutoff) return true;
+  return month <= cutoff;
+}
+
+function getActiveManagers(month) {
+  return MANAGERS.filter(m => isManagerActive(m, month));
+}
+
+function getActiveJBManagers(month) {
+  return JB_MANAGERS.filter(m => isManagerActive(m, month));
+}
+
+function getActiveStudentsManagers(month) {
+  return STUDENTS_MANAGERS.filter(m => isManagerActive(m, month));
+}
+
+function getActiveFDEManagers(month) {
+  return FDE_MANAGERS.filter(m => isManagerActive(m, month));
+}
 function renderKPI(rows){
-  const ach=rows.reduce((a,r)=>a+r.achievement,0);
-  const tgt=rows.reduce((a,r)=>a+r.target,0);
-  const ent=rows.reduce((a,r)=>a+r.entries,0);
-  const ref=rows.reduce((a,r)=>a+r.refunds,0);
-  const amt=rows.reduce((a,r)=>a+r.amount,0);
-  const ap=tgt?ach/tgt:0;
-  document.getElementById('kpiGrid').innerHTML=`
-    <div class="kpi"><div class="kpi-label">Achievement</div><div class="kpi-value ${clsPct(ap)}">${fmtAch(ach)}</div><div class="kpi-sub">${pct(ap)} of ${fmt(tgt)} target</div></div>
-    <div class="kpi"><div class="kpi-label">Total Entries</div><div class="kpi-value">${fmt(ent)}</div><div class="kpi-sub">All dated dump rows</div></div>
-    <div class="kpi"><div class="kpi-label">Refund Rate</div><div class="kpi-value ${ref/Math.max(1,ent)>=0.2?'bad':'good'}">${pct(ent?ref/ent:0)}</div><div class="kpi-sub">${fmt(ref)} refund requests</div></div>
-    <div class="kpi"><div class="kpi-label">Completed Amount</div><div class="kpi-value">${money(amt)}</div><div class="kpi-sub">From RFD rows</div></div>`;
+  const activeJB = getActiveJBManagers(state.month);
+  const activeST = getActiveStudentsManagers(state.month);
+  const activeFDE = FDE_MANAGERS.filter(m => isManagerActive(m, state.month));
+  const jbRows=rows.filter(r=>activeJB.includes(r.manager));
+  const stRows=rows.filter(r=>activeST.includes(r.manager));
+  const fdeRows=rows.filter(r=>activeFDE.includes(r.manager));
+  const allRows=rows;
+  const calc=r=>({ach:r.reduce((a,x)=>a+x.achievement,0),tgt:r.reduce((a,x)=>a+x.target,0),ent:r.reduce((a,x)=>a+x.entries,0),ref:r.reduce((a,x)=>a+x.refunds,0),amt:r.reduce((a,x)=>a+x.amount,0)});
+  const jb=calc(jbRows),st=calc(stRows),fde=calc(fdeRows),all=calc(allRows);
+  const kpi=(label,val,sub,cls)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value ${cls||''}">${val}</div><div class="kpi-sub">${sub}</div></div>`;
+  const section=(title,color,inner)=>`<div style="display:block;margin-bottom:14px"><div style="font-size:13px;font-weight:700;text-transform:uppercase;color:${color};letter-spacing:.05em;padding:0 0 10px">${title}</div><<div class="kpi-grid" style="display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px">${inner}</div></div>`;
+  // nothing to do before
+  document.getElementById('kpiGrid').innerHTML=
+    section('📋 JB (Coding Ninjas)','var(--teal)',
+      kpi('Achievement',fmtAch(jb.ach),pct(jb.tgt?jb.ach/jb.tgt:0)+' of '+fmt(jb.tgt)+' target',clsPct(jb.tgt?jb.ach/jb.tgt:0))+
+      kpi('Entries',fmt(jb.ent),'JB team entries')+
+      kpi('Refund Rate',pct(jb.ent?jb.ref/jb.ent:0),fmt(jb.ref)+' requests',jb.ref/Math.max(1,jb.ent)>=0.2?'bad':'good')+
+      kpi('Revenue',money(jb.amt),'Completed amount')
+    )+
+    section('🎓 Students','#059669',
+      kpi('Achievement',fmtAch(st.ach),pct(st.tgt?st.ach/st.tgt:0)+' of '+fmt(st.tgt)+' target',clsPct(st.tgt?st.ach/st.tgt:0))+
+      kpi('Entries',fmt(st.ent),'Students team entries')+
+      kpi('Refund Rate',pct(st.ent?st.ref/st.ent:0),fmt(st.ref)+' requests',st.ref/Math.max(1,st.ent)>=0.2?'bad':'good')+
+      kpi('Revenue',money(st.amt),'Completed amount')
+    )+
+    section('🔧 FDE','#ea580c',
+      kpi('Achievement',fmtAch(fde.ach),pct(fde.tgt?fde.ach/fde.tgt:0)+' of '+fmt(fde.tgt)+' target',clsPct(fde.tgt?fde.ach/fde.tgt:0))+
+      kpi('Entries',fmt(fde.ent),'FDE team entries')+
+      kpi('Refund Rate',pct(fde.ent?fde.ref/fde.ent:0),fmt(fde.ref)+' requests',fde.ref/Math.max(1,fde.ent)>=0.2?'bad':'good')+
+      kpi('Revenue',money(fde.amt),'Completed amount')
+    )+
+      section('💰 Revenue (Total)','var(--ink)',
+      kpi('Achievement',fmtAch(all.ach),pct(all.tgt?all.ach/all.tgt:0)+' of '+fmt(all.tgt)+' target',clsPct(all.tgt?all.ach/all.tgt:0))+
+      kpi('Entries',fmt(all.ent),'All teams')+
+      kpi('Refund Rate',pct(all.ent?all.ref/all.ent:0),fmt(all.ref)+' requests',all.ref/Math.max(1,all.ent)>=0.2?'bad':'good')+
+      kpi('Revenue',money(all.amt),'JB + Students + FDE')
+        );
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('#kpiGrid .kpi-value').forEach(el=>{
+      const raw=el.textContent.trim();
+      el.dataset.raw=raw;
+      el.dataset.val=raw.replace(/[₹%,]/g,'');
+      animateValue(el);
+    });
+  });
 }
-
+function renderFunnel(rows){
+  const active=getActiveManagers(state.month);
+  const f=rows.filter(r=>active.includes(r.manager));
+  const entries=f.reduce((a,r)=>a+r.entries,0);
+  const rfd=f.reduce((a,r)=>a+r.complete,0);
+  const ach=f.reduce((a,r)=>a+r.achievement,0);
+  const tgt=f.reduce((a,r)=>a+r.target,0);
+  const max=Math.max(entries,rfd,ach,tgt,1);
+  const stages=[
+    {label:'Entries',val:entries,color:'#087f8c',sub:'Total dump rows'},
+    {label:'RFD',val:rfd,color:'#2563eb',sub:'Full/Manual payment'},
+    {label:'Achievement',val:ach,color:'#b7791f',sub:'Weighted (self excluded)'},
+    {label:'Target',val:tgt,color:'#b42318',sub:'Monthly goal'}
+  ];
+  const conv=(a,b)=>b?((a/b)*100).toFixed(1)+'%':'—';
+  document.getElementById('funnelSection').innerHTML=`
+    <div class="panel-head"><div><p class="eyebrow">Conversion Funnel</p><h2>Entries → RFD → Achievement → Target</h2></div>
+    <span class="pill">${mlabel(state.month)}</span></div>
+    <div style="display:grid;gap:12px">
+         ${(()=>{
+        const convLabels=[
+          tgt?`→ ${((entries/tgt)*100).toFixed(1)}% of Target`:'',
+          entries?`→ ${((rfd/entries)*100).toFixed(1)}% of Entries`:'',
+          tgt?`→ ${((ach/tgt)*100).toFixed(1)}% of Target`:'',
+          ''
+        ];
+        return stages.map((s,i)=>{
+        const w=Math.max(8,(s.val/max)*100);
+        return `<div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+            <span style="font-weight:700;color:${s.color}">${s.label}</span>
+            <span><strong>${s.val.toFixed(1)}</strong> <span style="color:var(--muted);font-size:12px">${s.sub}</span></span>
+          </div>
+          <div style="background:var(--line);border-radius:6px;height:32px;overflow:hidden;position:relative">
+            <div style="width:${w}%;height:100%;background:${s.color};border-radius:6px;transition:width .8s ease;display:flex;align-items:center;padding:0 12px;color:#fff;font-size:13px;font-weight:700">${s.val.toFixed(1)}</div>
+            ${convLabels[i]?`<span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--muted)">${convLabels[i]}</span>`:''}
+          </div>
+        </div>`;
+        });
+      })()}
+    </div>`;
+}
 function renderMOM(rows){
   document.getElementById('momRows').innerHTML=[...rows].sort((a,b)=>b.achPct-a.achPct).map(r=>`<tr>
     <td><strong>${r.manager}</strong></td><td class="r">${fmt(r.entries)}</td><td class="r">${fmt(r.complete)}</td>
     <td class="r">${fmtAch(r.achievement)}</td><td class="r">${fmt(r.target)}</td>
-    <td style="min-width:120px"><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,r.achPct*100).toFixed(1)}%;background:${barColor(r.achPct)}"></div></div>
-    <span class="${clsPct(r.achPct)}" style="font-size:11px">${pct(r.achPct)}</span></td>
+    <td style="min-width:180px"><div class="bar-track" style="height:10px"><div class="bar-fill" style="width:${Math.min(100,r.achPct*100).toFixed(1)}%;background:${barColor(r.achPct)}"></div></div>
+    <span class="${clsPct(r.achPct)}" style="font-size:13px;font-weight:700">${pct(r.achPct)}</span></td>
     <td class="r ${r.deficit>0?'bad':'good'}">${r.deficit.toFixed(1)}</td>
     <td class="r">${r.reqDrr.toFixed(1)}</td>
     <td class="r ${r.refRate>=0.2?'bad':'good'}">${pct(r.refRate)}</td>
@@ -500,13 +668,22 @@ function setFilter(manager){
 }
 
 function renderLeader(rows){
+  // Hide the filter tab of any manager not active in the selected month (Sneha after Aug 2026)
+  document.querySelectorAll('#bdeSection .ftab').forEach(b=>{
+    const name=b.textContent.trim();
+    b.style.display=(name==='All'||isManagerActive(name,state.month))?'':'none';
+  });
+  if(activeFilter!=='All'&&!isManagerActive(activeFilter,state.month)){
+    activeFilter='All';
+    document.querySelectorAll('#bdeSection .ftab').forEach(b=>b.classList.toggle('active',b.textContent==='All'));
+  }
   const filtered=activeFilter==='All'?rows:rows.filter(r=>r.manager===activeFilter);
   const top=[...filtered].sort((a,b)=>b.achPct-a.achPct||b.achievement-a.achievement||a.refRate-b.refRate).slice(0,12);
   document.getElementById('leaderRows').innerHTML=top.map((r,i)=>{
     const bc=i===0?'gold':i===1?'silver':i===2?'bronze':'';
     const st=r.status||(r.achPct>=1?'Ahead':r.achPct>=0.75?'On Track':r.refRate>=0.25?'At Risk':'Behind');
     const sc=st==='Ahead'?'good':st==='On Track'?'warn':'bad';
-    return`<tr><td><span class="rank-badge ${bc}">${i+1}</span></td><td><strong>${r.counsellor}</strong></td><td>${r.manager}</td>
+        return`<tr style="border-left:4px solid ${TL_COLORS[r.manager]||'var(--line)'}"><td><span class="rank-badge ${bc}">${i+1}</span></td><td><strong>${r.counsellor}</strong></td><td style="color:${TL_COLORS[r.manager]};font-weight:600">${r.manager}</td>
       <td class="r">${fmtAch(r.achievement)}</td><td class="r">${fmt(r.target)}</td>
       <td style="min-width:110px"><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,r.achPct*100).toFixed(1)}%;background:${barColor(r.achPct)}"></div></div>
       <span class="${clsPct(r.achPct)}" style="font-size:11px">${pct(r.achPct)}</span></td>
@@ -547,7 +724,7 @@ function renderStatus(rows){
 }
 
 // ── Daily Tracker ─────────────────────────────────────────────
-function getDaysInMonth(mk){const[y,m]=mk.split('-').map(Number);const days=[];const end=new Date(Date.UTC(y,m,0)).getUTCDate();for(let d=1;d<=end;d++)days.push(String(d).padStart(2,'0'));return days;}
+function getDaysInMonth(mk){const[y,m]=mk.split('-').map(Number);const days=[];const end=new Date(Date.UTC(y,m,0)).getUTCDate();const now=new Date();const curY=now.getUTCFullYear();const curM=now.getUTCMonth()+1;const curD=now.getUTCDate();const maxDay=(y===curY&&m===curM)?curD:end;for(let d=1;d<=maxDay;d++)days.push(String(d).padStart(2,'0'));return days;}
 function getWeeksInMonth(mk){const[y,m]=mk.split('-').map(Number);const end=new Date(Date.UTC(y,m,0)).getUTCDate();const weeks=[];for(let d=1;d<=end;d+=7){const from=d,to=Math.min(d+6,end);weeks.push({label:`${String(from).padStart(2,'0')}–${String(to).padStart(2,'0')}`,from,to});}return weeks;}
 function countEntriesByDay(sales,mk,manager){
   const map={};
@@ -564,10 +741,16 @@ function countEntriesByDay(sales,mk,manager){
 function renderTracker(){
   const primaryMonth=document.getElementById('trackerMonth').value;
   const compareMonths=[...document.getElementById('trackerCompare').selectedOptions].map(o=>o.value).filter(Boolean);
-  const tlFilter=document.getElementById('trackerTL').value;
+  // Hide the TL option of any manager not active in the tracker month (Sneha after Aug 2026)
+  const tlSel=document.getElementById('trackerTL');
+  [...tlSel.options].forEach(o=>{const hide=o.value!=='All'&&!isManagerActive(o.value,primaryMonth);o.hidden=hide;o.style.display=hide?'none':'';});
+  if(tlSel.value!=='All'&&!isManagerActive(tlSel.value,primaryMonth))tlSel.value='All';
+  const tlFilter=tlSel.value;
   const view=document.getElementById('trackerView').value;
   if(!primaryMonth||!state.sales.length)return;
-  const tls=tlFilter==='All'?MANAGERS:[tlFilter];
+    const product=document.getElementById('trackerProduct').value;
+  const productManagers=product==='JB'?JB_MANAGERS:product==='Students'?STUDENTS_MANAGERS:product==='FDE'?FDE_MANAGERS:MANAGERS;
+  const tls=tlFilter==='All'?productManagers.filter(m=>isManagerActive(m,primaryMonth)):[tlFilter];
   const allMonths=[primaryMonth,...compareMonths];
   const allCounts={};
   allMonths.forEach(m=>{allCounts[m]={};tls.forEach(tl=>{allCounts[m][tl]=countEntriesByDay(state.sales,m,tl);});});
@@ -599,11 +782,11 @@ function renderTracker(){
   slots.forEach((slot,i)=>{
     let cells='';const rowMonthSums={};allMonths.forEach(m=>{rowMonthSums[m]=0;});
     tls.forEach(tl=>{
-      const v=getVal(primaryMonth,tl,slot,i);rowMonthSums[primaryMonth]+=v;colTotals[`${tl}_${primaryMonth}`]+=v;cells+=`<td class="r">${v||''}</td>`;
-      compareMonths.forEach(cm=>{const vc=getVal(cm,tl,slot,i);rowMonthSums[cm]+=vc;colTotals[`${tl}_${cm}`]+=vc;cells+=`<td class="r" style="opacity:.5;color:var(--muted)">${vc||''}</td>`;});
+      const v=getVal(primaryMonth,tl,slot,i);rowMonthSums[primaryMonth]+=v;colTotals[`${tl}_${primaryMonth}`]+=v;cells+=`<td class="r">${v}</td>`;
+      compareMonths.forEach(cm=>{const vc=getVal(cm,tl,slot,i);rowMonthSums[cm]+=vc;colTotals[`${tl}_${cm}`]+=vc;cells+=`<td class="r" style="opacity:.5;color:var(--muted)">${vc}</td>`;});
     });
     const label=isWeekly?`Week ${i+1} (${slot})`:slot;
-    let tCells=`<td class="r"><strong>${rowMonthSums[primaryMonth]||''}</strong></td>`;compareMonths.forEach(cm=>{tCells+=`<td class="r" style="opacity:.5"><strong>${rowMonthSums[cm]||''}</strong></td>`;});
+   let tCells=`<td class="r"><strong>${rowMonthSums[primaryMonth]}</strong></td>`;compareMonths.forEach(cm=>{tCells+=`<td class="r" style="opacity:.5"><strong>${rowMonthSums[cm]}</strong></td>`;});
     tbody+=`<tr><td><strong>${label}</strong></td>${cells}${tCells}</tr>`;
   });
   const grandTotals={};allMonths.forEach(m=>{grandTotals[m]=0;});
@@ -613,7 +796,16 @@ function renderTracker(){
   tbody+=`<tr style="background:var(--page);border-top:2px solid var(--line)"><td><strong>MTD Total</strong></td>${totalCells}${gTCells}</tr>`;
   document.getElementById('trackerTable').innerHTML=`<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
 }
-
+function initTrend(){
+  const months=[...new Set(state.mom.map(r=>r.month))].sort();
+  const from=document.getElementById('trendFrom');
+  const to=document.getElementById('trendTo');
+  const savedFrom=from.value,savedTo=to.value;
+  from.innerHTML=months.map(m=>`<option value="${m}"${m===savedFrom?' selected':''}>${mlabel(m)}</option>`).join('');
+  to.innerHTML=months.map(m=>`<option value="${m}"${m===savedTo?' selected':''}>${mlabel(m)}</option>`).join('');
+  if(!savedFrom)from.value=months[0];
+  if(!savedTo)to.value=months.at(-1);
+}
 function initTracker(){
   const months=[...new Set(state.sales.map(s=>s.month))].sort().reverse();
   const sel=document.getElementById('trackerMonth');
@@ -624,7 +816,8 @@ function initTracker(){
 }
 
 // ── WoW Projection ───────────────────────────────────────────
-const PROJ_TARGET_PCT = { 'Azhaan': 1.00, 'Nazim': 1.00, 'Priyanka': 1.00, 'Sneha': 1.20 };
+const PROJ_TARGET_PCT = { 'Azhaan': 1.00, 'Nazim': 1.00, 'Priyanka': 1.00, 'Sneha': 1.20, 'Aman': 1.00, 'Richard': 1.00, 'Aakash': 1.00 };
+
 function getWorkingDaysInWeek(year, month, fromDay, toDay) {
   let count = 0;
   for (let d = fromDay; d <= toDay; d++) {
@@ -685,14 +878,13 @@ function renderProjection() {
 
   const weeks = getWeeksForMonth(monthKey);
   const totalWorkingDays = weeks.reduce((a, w) => a + w.workingDays, 0);
-const managers = ['Azhaan', 'Nazim', 'Priyanka', 'Sneha'];
+  const managers = ['Azhaan','Aakash','Nazim', 'Richard', 'Priyanka', 'Sneha', 'Aman'];
   // Destroy old charts
   Object.values(projCharts).forEach(c => c.destroy());
   projCharts = {};
 
  const OVERALL_TARGET_PCT = 1.00;
-const allManagers = ['Azhaan', 'Nazim', 'Priyanka', 'Sneha'];
-  // ── Overall section ──────────────────────────────────────
+ const allManagers = ['Azhaan','Aakash', 'Nazim', 'Richard', 'Priyanka', 'Sneha', 'Aman'];  // ── Overall section ──────────────────────────────────────
   const overallMomRows = allManagers.map(m => state.mom.find(r => r.month === monthKey && r.manager === m)).filter(Boolean);
   const overallMonthlyTarget = overallMomRows.reduce((a, r) => a + r.target, 0);
   const overallGoalTarget = overallMonthlyTarget * OVERALL_TARGET_PCT;
@@ -945,8 +1137,18 @@ function initReport(){
 }
 
 function refreshBdeChecklist(){
-  const team=document.getElementById('reportTeam').value;
   const selectedMonths=[...document.getElementById('reportMonths').selectedOptions].map(o=>o.value);
+  // Hide team options for managers who left when every selected report month is after their cutoff
+  const teamSel=document.getElementById('reportTeam');
+  Object.keys(INACTIVE_MANAGERS).forEach(mgr=>{
+    const opt=[...teamSel.options].find(o=>o.value===mgr);
+    if(opt){
+      const hide=selectedMonths.length>0&&selectedMonths.every(m=>!isManagerActive(mgr,m));
+      opt.hidden=hide;opt.style.display=hide?'none':'';
+      if(hide&&teamSel.value===mgr)teamSel.value='All';
+    }
+  });
+  const team=teamSel.value;
 
   // Only show BDEs who belonged to the selected team IN the selected months
   // If no months selected, show all
@@ -1137,13 +1339,80 @@ function exportReportCSV(){
 }
 
 function renderTrend(momRows){
-  const all=[...new Set(momRows.map(r=>r.month))].sort();
+  const allMonths=[...new Set(momRows.map(r=>r.month))].sort();
+  const view=document.getElementById('trendView')?.value||'cumulative';
+  const teams=document.getElementById('trendTeams')?.value||'All';
+  const from=document.getElementById('trendFrom')?.value||allMonths[0];
+  const to=document.getElementById('trendTo')?.value||allMonths.at(-1);
+  const months=allMonths.filter(m=>m>=from&&m<=to);
   if(trendChart)trendChart.destroy();
-  trendChart=new Chart(document.getElementById('trendChart'),{type:'bar',data:{labels:all.map(mlabel),datasets:[{label:'Achievement',data:all.map(m=>momRows.filter(r=>r.month===m).reduce((a,r)=>a+r.achievement,0)),backgroundColor:'rgba(8,127,140,.75)',borderRadius:4},{label:'Target',data:all.map(m=>momRows.filter(r=>r.month===m).reduce((a,r)=>a+r.target,0)),type:'line',borderColor:'#b42318',backgroundColor:'transparent',borderWidth:2,pointRadius:3,pointBackgroundColor:'#b42318',tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},maxRotation:45},grid:{display:false}},y:{ticks:{font:{size:11}},grid:{color:'rgba(0,0,0,.05)'}}}}});
-  document.getElementById('trendLegend').innerHTML=`<span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:2px;background:rgba(8,127,140,.75);display:inline-block"></span>Achievement</span><span style="display:flex;align-items:center;gap:4px"><span style="width:16px;height:2px;background:#b42318;display:inline-block"></span>Target</span>`;
-}
 
+  const JB=['Azhaan','Nazim','Priyanka','Sneha','Richard'];
+  const ST=['Aman'];
+  const FDE=['Aakash'];
+  const filtered=momRows.filter(r=>isManagerActive(r.manager,r.month)&&months.includes(r.month));
+  const sumFor=(mans,m)=>filtered.filter(r=>r.month===m&&mans.includes(r.manager)).reduce((a,r)=>a+r.achievement,0);
+  const tgtFor=(mans,m)=>filtered.filter(r=>r.month===m&&mans.includes(r.manager)).reduce((a,r)=>a+r.target,0);
+  const managersFor=teams==='JB'?JB:teams==='Students'?ST:teams==='FDE'?FDE:MANAGERS;
+
+  const colors={JB:'#087f8c',Students:'#059669',FDE:'#ea580c',Ach:'#14213d',Tgt:'#b42318'};
+  let datasets=[];
+
+  if(view==='cumulative'){
+    // Single pair: Total Ach bar + Target line for selected teams
+    const achData=months.map(m=>sumFor(managersFor,m));
+    const tgtData=months.map(m=>tgtFor(managersFor,m));
+    datasets=[
+      {label:'Achievement',data:achData,type:'bar',backgroundColor:'rgba(8,127,140,.7)',borderRadius:4,maxBarThickness:48,order:2},
+      {label:'Target',data:tgtData,type:'line',borderColor:'#b42318',backgroundColor:'transparent',borderWidth:2.5,borderDash:[6,3],pointRadius:4,pointBackgroundColor:'#b42318',tension:.3,order:1}
+    ];
+  }else{
+    // By vertical: stacked bars (Ach) + Target line per selected team(s)
+    const teamsToShow=teams==='All'?[['JB',JB,'rgba(8,127,140,.75)'],['Students',ST,'rgba(5,150,105,.75)'],['FDE',FDE,'rgba(234,88,12,.75)']]
+      :[[teams,managersFor,teams==='JB'?'rgba(8,127,140,.75)':teams==='Students'?'rgba(5,150,105,.75)':'rgba(234,88,12,.75)']];
+    teamsToShow.forEach(([name,mgrs,color],i)=>{
+      datasets.push({label:name+' Ach',data:months.map(m=>sumFor(mgrs,m)),type:'bar',backgroundColor:color,borderRadius:4,maxBarThickness:36,stack:'ach',order:3});
+      datasets.push({label:name+' Target',data:months.map(m=>tgtFor(mgrs,m)),type:'line',borderColor:'#b42318',backgroundColor:'transparent',borderWidth:2,borderDash:[5,3],pointRadius:3,tension:.3,order:1});
+    });
+  }
+
+  trendChart=new Chart(document.getElementById('trendChart'),{
+    type:'bar',
+    data:{labels:months.map(mlabel),datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{backgroundColor:'#14213d',padding:10,cornerRadius:6,titleFont:{size:13,weight:'bold'},bodyFont:{size:12},
+          callbacks:{label:ctx=>' '+ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)}}
+      },
+      scales:{
+        x:{stacked:view==='vertical',ticks:{font:{size:12},maxRotation:40},grid:{display:false}},
+        y:{stacked:view==='vertical',ticks:{font:{size:12},padding:6},grid:{color:'rgba(0,0,0,.06)'},border:{display:false}}
+      }
+    }
+  });
+
+  // Legend
+  const lg=document.getElementById('trendLegend');
+  if(view==='cumulative'){
+    lg.innerHTML=`
+<span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:rgba(8,127,140,.7);display:inline-block"></span>Achievement</span>
+<span style="display:flex;align-items:center;gap:5px"><span style="width:16px;border-top:2.5px dashed #b42318;display:inline-block"></span>Target</span>`;
+  }else{
+    const teamsToShow=teams==='All'?[['JB','#087f8c'],['Students','#059669'],['FDE','#ea580c']]:[[teams,teams==='JB'?'#087f8c':teams==='Students'?'#059669':'#ea580c']];
+    lg.innerHTML=teamsToShow.map(([n,c])=>`<span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:${c};display:inline-block"></span>${n} Ach</span>`).join('')+
+`<span style="display:flex;align-items:center;gap:5px"><span style="width:16px;border-top:2px dashed #b42318;display:inline-block"></span>Target</span>`;
+  }
+}
 function goTo(id){document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}
+function toggleTheme(){
+  const d=document.body.classList.toggle('dark');
+  document.getElementById('themeLabel').textContent=d?'Light Mode':'Dark Mode';
+  localStorage.setItem('cn_theme',d?'dark':'light');
+}
+if(localStorage.getItem('cn_theme')==='dark'){document.body.classList.add('dark');document.getElementById('themeLabel').textContent='Light Mode';}
 document.getElementById('monthSelect').addEventListener('change',e=>{state.month=e.target.value;renderAll();});
 document.getElementById('reportMonths').addEventListener('change',()=>{saveReportSettings();refreshBdeChecklist();});
 
