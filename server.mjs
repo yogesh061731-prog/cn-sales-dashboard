@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 try {
@@ -91,6 +92,147 @@ async function loadSheetCsv(sheetName) {
   return parseCsv(await response.text());
 }
 
+// ── XLSX workbook export ─────────────────────────────────────
+// The gviz CSV feed can serve a stale cached copy for a day or more
+// (seen 2026-12-04/05: Nabin Bhatra's Rs 1,20,000 filled in the live
+// sheet, blank in the feed, so the dashboard showed Bhugarb at 1.5
+// instead of 2). The full workbook download
+// (.../export?format=xlsx) is a different serving path and was up to
+// date both times. So the dashboard now reads the workbook first and
+// only falls back to the gviz feed if the download fails.
+// Dependency-free: Node's built-in zlib inflates the zip, and the
+// sheet XML is read with small regexes (Google's export writes plain
+// cached <v> values, so no formula evaluation is needed).
+function decodeXml(s) {
+  return String(s ?? "").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+}
+function unzipXlsx(buf, keep) {
+  // Find the end-of-central-directory record and walk the central
+  // directory (local headers carry zero sizes here: bit 3 is set).
+  // `keep` skips inflating entries the dashboard never reads, notably
+  // the 30 MB Source Reconciliation sheet and the drawings.
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= 0; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("XLSX: no end-of-central-directory record");
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  const files = new Map();
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) throw new Error("XLSX: bad central directory entry");
+    const method = buf.readUInt16LE(off + 10);
+    const compSize = buf.readUInt32LE(off + 20);
+    const nameLen = buf.readUInt16LE(off + 28);
+    const extraLen = buf.readUInt16LE(off + 30);
+    const commentLen = buf.readUInt16LE(off + 32);
+    const localOff = buf.readUInt32LE(off + 42);
+    const name = buf.toString("utf8", off + 46, off + 46 + nameLen);
+    const lh = localOff;
+    if (buf.readUInt32LE(lh) !== 0x04034b50) throw new Error("XLSX: bad local header");
+    const dataStart = lh + 30 + buf.readUInt16LE(lh + 26) + buf.readUInt16LE(lh + 28);
+    if (!keep || keep(name)) {
+      const comp = buf.subarray(dataStart, dataStart + compSize);
+      files.set(name, method === 8 ? zlib.inflateRawSync(comp) : Buffer.from(comp));
+    }
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return files;
+}
+function excelSerialToString(serial, formatCode) {
+  const days = Math.floor(Number(serial));
+  const d = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate();
+  if (formatCode && /yyyy-mm/i.test(formatCode)) return `${y}-${String(m).padStart(2, "0")}`;
+  return `${day}-${m}-${y}`;
+}
+function parseXlsxWorkbook(buf, onlyNames) {
+  // Two passes over the zip: first only the small meta files, so the
+  // wanted worksheet paths are known before inflating anything big.
+  const META = new Set(["xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/sharedStrings.xml"]);
+  const metaFiles = unzipXlsx(buf, (n) => META.has(n));
+  const getMeta = (name) => { const f = metaFiles.get(name); if (!f) throw new Error(`XLSX: missing ${name}`); return f.toString("utf8"); };
+  // Sheet names -> worksheet files, via workbook.xml + its rels.
+  const rels = new Map();
+  for (const m of getMeta("xl/_rels/workbook.xml.rels").matchAll(/<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)) rels.set(m[1], m[2]);
+  const sheets = new Map();
+  for (const tag of getMeta("xl/workbook.xml").matchAll(/<sheet [^>]*\/>/g)) {
+    const name = / name="([^"]+)"/.exec(tag[0])?.[1];
+    const rid = / r:id="([^"]+)"/.exec(tag[0])?.[1];
+    if (name && rid && rels.get(rid)) sheets.set(name, "xl/" + rels.get(rid).replace(/^\//, ""));
+  }
+  const wantedFiles = new Set([...sheets].filter(([name]) => !onlyNames || onlyNames.has(name)).map(([, f]) => f));
+  const files = unzipXlsx(buf, (n) => META.has(n) || wantedFiles.has(n));
+  const get = (name) => { const f = files.get(name); if (!f) throw new Error(`XLSX: missing ${name}`); return f.toString("utf8"); };
+  // Number formats: custom codes + each style's numFmtId.
+  const styles = files.has("xl/styles.xml") ? get("xl/styles.xml") : "";
+  const fmtCodes = new Map();
+  for (const m of styles.matchAll(/<numFmt numFmtId="(\d+)" formatCode="([^"]*)"/g)) fmtCodes.set(Number(m[1]), decodeXml(m[2]));
+  const styleFmts = [];
+  const xfs = /<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles)?.[1] || "";
+  for (const m of xfs.matchAll(/<xf [^>]*numFmtId="(\d+)"/g)) styleFmts.push(Number(m[1]));
+  const isDateFmt = (id) => {
+    if ([14, 15, 16, 17, 22].includes(id)) return true;
+    const code = fmtCodes.get(id) || "";
+    return /y/i.test(code) && (/m/i.test(code) || /d/i.test(code));
+  };
+  // Shared strings.
+  const shared = [];
+  if (files.has("xl/sharedStrings.xml")) {
+    for (const si of get("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)) {
+      shared.push([...si[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(m => decodeXml(m[1])).join(""));
+    }
+  }
+  const colIndex = (letters) => { let n = 0; for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
+  const out = new Map();
+  for (const [name, file] of sheets) {
+    if (onlyNames && !onlyNames.has(name)) continue; // e.g. skip the 27k-row Source Reconciliation tab
+    const xml = get(file);
+    const rows = [];
+    for (const rowMatch of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+      const row = [];
+      for (const c of rowMatch[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const attrs = c[1], inner = c[2] || "";
+        const ref = /r="([A-Z]+)\d+"/.exec(attrs)?.[1];
+        if (!ref) continue;
+        const type = / t="([^"]+)"/.exec(attrs)?.[1] || "";
+        const styleId = / s="(\d+)"/.exec(attrs)?.[1];
+        let val = "";
+        if (type === "inlineStr") {
+          val = [...inner.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(m => decodeXml(m[1])).join("");
+        } else {
+          const v = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
+          if (v !== undefined) {
+            if (type === "s") val = shared[Number(v)] ?? "";
+            else if (type === "e") val = "";
+            else if (type === "str") val = decodeXml(v);
+            else if (styleId !== undefined && isDateFmt(styleFmts[Number(styleId)] ?? 0) && /^-?\d+(\.\d+)?$/.test(v)) {
+              val = excelSerialToString(v, fmtCodes.get(styleFmts[Number(styleId)] ?? 0) || "");
+            } else val = v;
+          }
+        }
+        row[colIndex(ref)] = val;
+      }
+      // Trim trailing empty cells, keep the row only if it has content.
+      let end = row.length;
+      while (end > 0 && (row[end - 1] === undefined || row[end - 1] === "")) end--;
+      if (end > 0) rows.push(Array.from({ length: end }, (_, i) => row[i] ?? ""));
+    }
+    out.set(name, rows);
+  }
+  return out;
+}
+async function loadWorkbookXlsx() {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=xlsx`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status} for XLSX export`);
+  // Only the tabs the dashboard reads; the rest (Source Reconciliation,
+  // TS, Target Sheet, Manual Targets, Dashboard) are never parsed.
+  const onlyNames = new Set(["Rebuilt MOM", "Rebuilt BDE Rankings", "Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aakash"]);
+  return parseXlsxWorkbook(Buffer.from(await response.arrayBuffer()), onlyNames);
+}
+
 function parseMOM(rows) {
   return rowsToObjects(rows)
     .filter(r => r.month && r.manager && r.month.match(/^\d{4}-\d{2}$/))
@@ -140,11 +282,23 @@ function parseBDE(rows) {
 
 async function dashboardData() {
 const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aakash"];
-  const [momRows, bdeRows, ...rawTabs] = await Promise.all([
-    loadSheetCsv("Rebuilt MOM").then(parseMOM),
-    loadSheetCsv("Rebuilt BDE Rankings").then(parseBDE),
-    ...MANAGERS.map(m => loadSheetCsv(m)),
-  ]);
+  let momRows, bdeRows, rawTabs, dataSource;
+  try {
+    const wb = await loadWorkbookXlsx();
+    const sheet = (name) => wb.get(name) || [];
+    momRows = parseMOM(sheet("Rebuilt MOM"));
+    bdeRows = parseBDE(sheet("Rebuilt BDE Rankings"));
+    rawTabs = MANAGERS.map(m => sheet(m));
+    dataSource = "Rebuilt MOM + Rebuilt BDE Rankings (XLSX export)";
+  } catch (err) {
+    console.error("XLSX load failed, falling back to gviz feed:", err.message);
+    [momRows, bdeRows, ...rawTabs] = await Promise.all([
+      loadSheetCsv("Rebuilt MOM").then(parseMOM),
+      loadSheetCsv("Rebuilt BDE Rankings").then(parseBDE),
+      ...MANAGERS.map(m => loadSheetCsv(m)),
+    ]);
+    dataSource = "Rebuilt MOM + Rebuilt BDE Rankings (live)";
+  }
   const sales = [];
   MANAGERS.forEach((manager, idx) => {
     const rows = rawTabs[idx];
@@ -152,6 +306,10 @@ const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aa
       const row = rows[i];
       const dateRaw = clean(row[0] || "");
       if (!dateRaw) continue;
+      // Skip date-only separator rows (a date in col A, nothing else):
+      // the XLSX export includes them, the old feed dropped them, and
+      // they are not sales (amount 0, no counsellor, learner or status).
+      if (!clean(row[1] || "") && !clean(row[2] || "") && !clean(row[5] || "") && !clean(row[6] || "")) continue;
       const sep = dateRaw.includes('/') ? '/' : '-';
       const parts = dateRaw.split(sep);
       if (parts.length !== 3) continue;
@@ -297,7 +455,7 @@ bdeRows.forEach(bde => {
   const salesOut = sales.filter(r => keepRow(r.manager, r.month));
   const months = [...new Set(momRowsOut.map(r => r.month))].sort();
   const latestMonth = months.at(-1);
-  return { generatedAt: new Date().toISOString(), dataSource: "Rebuilt MOM + Rebuilt BDE Rankings (live)", latestMonth, latestMonthLabel: monthLabel(latestMonth), months, momRows: momRowsOut, bdeRows: bdeRowsOut, sales: salesOut };
+  return { generatedAt: new Date().toISOString(), dataSource, latestMonth, latestMonthLabel: monthLabel(latestMonth), months, momRows: momRowsOut, bdeRows: bdeRowsOut, sales: salesOut };
 }
 
 async function sendEmail(subject, htmlBody) {
