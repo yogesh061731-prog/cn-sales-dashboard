@@ -677,7 +677,10 @@ function renderLeader(rows){
     activeFilter='All';
     document.querySelectorAll('#bdeSection .ftab').forEach(b=>b.classList.toggle('active',b.textContent==='All'));
   }
-  const filtered=activeFilter==='All'?rows:rows.filter(r=>r.manager===activeFilter);
+  // Rule (Yogesh, 2026-12-14): people with target 0 (TLs/ATLs) are not
+  // counted in the BDE leaderboard. With no target, any achievement
+  // showed as 100% and put them above BDEs with real targets.
+  const filtered=(activeFilter==='All'?rows:rows.filter(r=>r.manager===activeFilter)).filter(r=>r.target>0);
   const top=[...filtered].sort((a,b)=>b.achPct-a.achPct||b.achievement-a.achievement||a.refRate-b.refRate).slice(0,12);
   document.getElementById('leaderRows').innerHTML=top.map((r,i)=>{
     const bc=i===0?'gold':i===1?'silver':i===2?'bronze':'';

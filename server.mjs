@@ -427,7 +427,7 @@ bdeRows.forEach(bde => {
   let recalculatedAch = matchingSales.reduce((a, s) => a + s.achievement, 0);
   
   // Zero out self-booked orders
-  const isSelf = ["azhaan", "nazim","Aakash", "priyanka", "richard", "aman"].includes(managerKey)
+  const isSelf = ["azhaan", "nazim", "aakash", "priyanka", "richard", "aman"].includes(managerKey)
     && bdeKey === managerKey;
   
   if (isSelf) {
