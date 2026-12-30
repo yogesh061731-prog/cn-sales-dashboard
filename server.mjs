@@ -364,9 +364,11 @@ if (bucket === "Complete/RFD") {
 }
 // Down Payment / Loan / Other rows → achievement 0 (DP alone is not an order)
      const counsellor = clean(row[1] || "");
-// Own self-booked orders don't count toward achievement for Azhaan, Nazim & Priyanka.
+// Own self-booked orders don't count toward achievement for any TL
+// (Azhaan, Nazim, Priyanka, Richard, Aman and Aakash; Aakash added 2026-12-30
+// at Yogesh's instruction, he is a TL like the others).
 // Sneha's individual orders DO count (she's not in the exclusion list).
-const achievement = ["azhaan", "nazim", "priyanka", "richard", "aman"].includes(manager.toLowerCase())
+const achievement = ["azhaan", "nazim", "priyanka", "richard", "aman", "aakash"].includes(manager.toLowerCase())
 && counsellor.toLowerCase().trim() === manager.toLowerCase() ? 0 : orderCount;
       sales.push({ date: dateRaw, month, manager, counsellor, learner: clean(row[2]||""), amount: totalAmount, dpAmount, bucket, status: statusRaw, orderCount, achievement });
     }
