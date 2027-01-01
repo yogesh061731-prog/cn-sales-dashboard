@@ -230,18 +230,19 @@ td.r,th.r{text-align:right}
       <div class="panel-row" id="momSection" style="scroll-margin-top:20px">
         <div class="panel">
           <div class="panel-head">
-            <div><p class="eyebrow">Manager view</p><h2>MOM Performance</h2></div>
+            <div><p class="eyebrow" id="momEyebrow">Manager view</p><h2>MOM Performance</h2></div>
             <span class="pill live">Live</span>
           </div>
           <div class="table-wrap"><table>
             <thead><tr>
-              <th>Manager</th><th class="r">Entries</th><th class="r">RFD</th>
+              <th id="momTeamHead">Manager</th><th class="r">Entries</th><th class="r">RFD</th>
               <th class="r">Achievement</th><th class="r">Target</th>
               <th>Ach %</th><th class="r">MTD Deficit</th>
               <th class="r">Req DRR</th><th class="r">Refund %</th>
             </tr></thead>
             <tbody id="momRows"></tbody>
           </table></div>
+          <div id="rollupRows" style="margin-top:12px"></div>
         </div>
         <div class="panel">
           <div class="panel-head"><div><p class="eyebrow">Pace</p><h2>DRR Tracker</h2></div></div>
@@ -253,20 +254,11 @@ td.r,th.r{text-align:right}
         <div class="panel">
           <div class="panel-head">
             <div><p class="eyebrow">Leaderboard</p><h2>Top BDEs — Achievement %</h2></div>
-            <div class="filter-tabs">
-                            <button class="ftab active" onclick="setFilter('All')">All</button>
-              <button class="ftab" onclick="setFilter('Azhaan')">Azhaan</button>
-              <button class="ftab" onclick="setFilter('Nazim')">Nazim</button>
-              <button class="ftab" onclick="setFilter('Priyanka')">Priyanka</button>
-              <button class="ftab" onclick="setFilter('Sneha')">Sneha</button>
-              <button class="ftab" onclick="setFilter('Richard')">Richard</button>
-              <button class="ftab" onclick="setFilter('Aakash')">Aakash</button>
-              <button class="ftab" onclick="setFilter('Aman')">Aman</button>
-            </div>
+            <div class="filter-tabs" id="leaderFilters"></div>
           </div>
           <div class="table-wrap"><table>
             <thead><tr>
-              <th>Rank</th><th>BDE</th><th>Manager</th>
+              <th>Rank</th><th>BDE</th><th>Team</th>
               <th class="r">Achievement</th><th class="r">Target</th>
               <th>Ach %</th><th class="r">Refund %</th><th>Status</th>
             </tr></thead>
@@ -286,12 +278,7 @@ td.r,th.r{text-align:right}
         <div class="panel-head"><div><p class="eyebrow">Daily Tracker</p><h2>Entries by TL per Day</h2></div></div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-start">
           <div><label class="ctrl-label">Product</label>
-            <select id="trackerProduct" onchange="renderTracker()">
-              <option value="All">All</option>
-              <option value="JB">JB</option>
-              <option value="Students">Students</option>
-              <option value="FDE">FDE</option>
-            </select>
+            <select id="trackerProduct" onchange="renderTracker()"></select>
           </div>
           <div><label class="ctrl-label">Primary Month</label><select id="trackerMonth" onchange="renderTracker()"></select></div>
           <div>
@@ -300,16 +287,7 @@ td.r,th.r{text-align:right}
             <div style="font-size:10px;color:var(--muted);margin-top:3px">Hold Cmd/Ctrl to select multiple</div>
           </div>
           <div><label class="ctrl-label">TL Filter</label>
-            <select id="trackerTL" onchange="renderTracker()">
-              <option value="All">All TLs</option>
-              <option value="Azhaan">Azhaan</option>
-              <option value="Nazim">Nazim</option>
-              <option value="Priyanka">Priyanka</option>
-              <option value="Sneha">Sneha</option>
-              <option value="Richard">Richard</option>
-              <option value="Aakash">Aakash</option>
-              <option value="Aman">Aman</option>
-            </select>
+            <select id="trackerTL" onchange="renderTracker()"></select>
           </div>
           <div><label class="ctrl-label">View</label>
             <select id="trackerView" onchange="renderTracker()">
@@ -354,14 +332,7 @@ td.r,th.r{text-align:right}
             </div>
             <div class="report-section">
               <div class="report-section-title">Team Filter</div>
-               <select id="reportTeam" onchange="refreshBdeChecklist()">
-                <option value="All">All Teams</option>
-                <option value="Azhaan">Azhaan</option>
-                <option value="Nazim">Nazim</option>
-                <option value="Priyanka">Priyanka</option>
-                <option value="Sneha">Sneha</option>
-                <option value="Aman">Aman</option>
-                </select>
+               <select id="reportTeam" onchange="refreshBdeChecklist()"></select>
             </div>
             <div class="report-section">
               <div class="report-section-title" style="display:flex;justify-content:space-between">
@@ -410,12 +381,7 @@ td.r,th.r{text-align:right}
               </select>
             </div>
             <div><label class="ctrl-label">Teams</label>
-              <select id="trendTeams" onchange="renderTrend(state.mom)" style="height:44px;padding:0 8px">
-                <option value="All">All Teams</option>
-                <option value="JB">JB</option>
-                <option value="Students">Students</option>
-                <option value="FDE">FDE</option>
-              </select>
+              <select id="trendTeams" onchange="renderTrend(state.mom)" style="height:44px;padding:0 8px"></select>
             </div>
             <div><label class="ctrl-label">From</label>
               <select id="trendFrom" onchange="renderTrend(state.mom)"></select>
@@ -436,7 +402,10 @@ td.r,th.r{text-align:right}
 <script>
 const ALLOWED_EMAILS=['yogesh.gautam01@codingninjas.com','priyanka.jaiswal@codingninjas.com','mohd.nazim@codingninjas.com','azhaan.yezdani@codingninjas.com','richard.daniel@codingninjas.com','aman.jaiswal@codingninjas.com','aakash.kumar@codingninjas.com'];
 const MANAGERS=['Azhaan','Nazim','Priyanka','Sneha','Aman','Richard','Aakash'];
-const TL_COLORS={'Azhaan':'#087f8c','Nazim':'#b7791f','Priyanka':'#7c3aed','Sneha':'#2563eb','Aman':'#059669','Richard':'#ea580c','Aakash':'#7c3aed'};
+const JAN_TEAMS=['Nancy','Pranjali','Aman','Aakash','Rishab','Toffa','Priyanka','Azhaan','Ishanvi'];
+const RESTRUCTURE_MONTH='2027-01';
+const isNewMonth=m=>!!m&&m>=RESTRUCTURE_MONTH;
+const TL_COLORS={'Azhaan':'#087f8c','Nazim':'#b7791f','Priyanka':'#7c3aed','Sneha':'#2563eb','Aman':'#059669','Richard':'#ea580c','Aakash':'#db2777','Nancy':'#16a34a','Pranjali':'#65a30d','Rishab':'#ea580c','Toffa':'#b7791f','Ishanvi':'#2563eb','Unmapped':'#b42318'};
 const fmt=v=>new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(v||0);
 const fmtAch=v=>{const n=Number(v)||0;return n%1===0?n.toString():n.toFixed(1);};
 const pct=v=>(((v||0)*100).toFixed(1))+'%';
@@ -462,7 +431,7 @@ function animateValue(el,dur=900){
 function mlabel(k){if(!k||!k.includes('-'))return k;const[y,mo]=k.split('-').map(Number);return new Intl.DateTimeFormat('en',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,mo-1,1)));}
 function parseDateToTs(s){if(!s)return 0;const str=String(s).trim();const sep=str.includes('/')?'/':'-';const p=str.split(sep);if(p.length===3){const a=Number(p[0]),b=Number(p[1]),c=Number(p[2]);if(c>=1000)return new Date(c,b-1,a).getTime();if(a>=1000)return new Date(a,b-1,c).getTime();}const d=new Date(str);return isNaN(d)?0:d.getTime();}
 
-let state={mom:[],bde:[],sales:[],month:null};
+let state={mom:[],rollups:[],bde:[],sales:[],month:null,dataQuality:null};
 let trendChart=null,statusChart=null,trackerChart=null,activeFilter='All';
 
 // ── Auth ─────────────────────────────────────────────────────
@@ -488,8 +457,10 @@ async function loadAll(){
     const r=await fetch('/api/data');
     if(!r.ok)throw new Error(`Server error: HTTP ${r.status}`);
     const json=await r.json();
-    state.mom=json.momRows.map(r=>({month:r.month,manager:r.manager,entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,activeBdes:r.activeBdes,twd:r.totalWorkingDays,ewd:r.workingDaysElapsed,ttd:r.targetTillDate,deficit:r.mtdDeficit,reqDrr:r.requiredDrr}));
-    state.bde=json.bdeRows.map(r=>({month:r.month,manager:r.manager,counsellor:r.counsellor,key:r.counsellorKey,entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,rank:r.overallRank,status:r.status}));
+    state.mom=json.momRows.map(r=>({month:r.month,manager:r.manager,team:r.team||r.manager,productGroup:r.productGroup||'',reportingManager:r.reportingManager||'',entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,activeBdes:r.activeBdes,twd:r.totalWorkingDays,ewd:r.workingDaysElapsed,ttd:r.targetTillDate,deficit:r.mtdDeficit,reqDrr:r.requiredDrr}));
+    state.rollups=(json.rollupRows||[]).map(r=>({month:r.month,manager:r.manager,label:r.label||r.team,teams:r.teams||[],entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,activeBdes:r.activeBdes,twd:r.totalWorkingDays,ewd:r.workingDaysElapsed,ttd:r.targetTillDate,deficit:r.mtdDeficit,reqDrr:r.requiredDrr}));
+    state.dataQuality=json.dataQuality||null;
+    state.bde=json.bdeRows.map(r=>({month:r.month,manager:r.manager,team:r.team||r.manager,productGroup:r.productGroup||'',counsellor:r.counsellor,key:r.counsellorKey,entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,rank:r.overallRank,status:r.status}));
     state.sales=json.sales||[];
     const months=[...new Set(state.mom.map(r=>r.month))].sort();
     if(!state.month||!months.includes(state.month))state.month=months.at(-1);
@@ -548,55 +519,49 @@ function getActiveStudentsManagers(month) {
 function getActiveFDEManagers(month) {
   return FDE_MANAGERS.filter(m => isManagerActive(m, month));
 }
+// January 2027 restructuring: frontline teams replace old manager teams.
+// Rollups are views only and are never part of state.mom totals.
+function teamsForMonth(month){
+  if(isNewMonth(month)){
+    const present=[...new Set(state.mom.filter(r=>r.month===month).map(r=>r.manager))];
+    return [...JAN_TEAMS.filter(t=>present.includes(t)||!present.length),...present.filter(t=>!JAN_TEAMS.includes(t))];
+  }
+  return getActiveManagers(month);
+}
+function groupsForMonth(month){
+  if(isNewMonth(month))return[
+    {label:'DA',color:'var(--teal)',teams:['Rishab','Toffa','Priyanka','Azhaan','Ishanvi']},
+    {label:'Student',color:'#059669',teams:['Nancy','Pranjali','Aman']},
+    {label:'Gen AI JB',color:'#db2777',teams:['Aakash']},
+  ];
+  return[
+    {label:'JB (Coding Ninjas)',color:'var(--teal)',teams:getActiveJBManagers(month)},
+    {label:'Students',color:'#059669',teams:getActiveStudentsManagers(month)},
+    {label:'FDE',color:'#ea580c',teams:getActiveFDEManagers(month)},
+  ];
+}
 function renderKPI(rows){
-  const activeJB = getActiveJBManagers(state.month);
-  const activeST = getActiveStudentsManagers(state.month);
-  const activeFDE = FDE_MANAGERS.filter(m => isManagerActive(m, state.month));
-  const jbRows=rows.filter(r=>activeJB.includes(r.manager));
-  const stRows=rows.filter(r=>activeST.includes(r.manager));
-  const fdeRows=rows.filter(r=>activeFDE.includes(r.manager));
-  const allRows=rows;
   const calc=r=>({ach:r.reduce((a,x)=>a+x.achievement,0),tgt:r.reduce((a,x)=>a+x.target,0),ent:r.reduce((a,x)=>a+x.entries,0),ref:r.reduce((a,x)=>a+x.refunds,0),amt:r.reduce((a,x)=>a+x.amount,0)});
-  const jb=calc(jbRows),st=calc(stRows),fde=calc(fdeRows),all=calc(allRows);
   const kpi=(label,val,sub,cls)=>`<div class="kpi"><div class="kpi-label">${label}</div><div class="kpi-value ${cls||''}">${val}</div><div class="kpi-sub">${sub}</div></div>`;
-  const section=(title,color,inner)=>`<div style="display:block;margin-bottom:14px"><div style="font-size:13px;font-weight:700;text-transform:uppercase;color:${color};letter-spacing:.05em;padding:0 0 10px">${title}</div><<div class="kpi-grid" style="display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px">${inner}</div></div>`;
-  // nothing to do before
+  const section=(title,color,inner)=>`<div style="display:block;margin-bottom:14px"><div style="font-size:13px;font-weight:700;text-transform:uppercase;color:${color};letter-spacing:.05em;padding:0 0 10px">${title}</div><div class="kpi-grid" style="display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px">${inner}</div></div>`;
+  const cards=(g,label)=>section(label,g.color||'var(--ink)',
+    kpi('Achievement',fmtAch(g.ach),pct(g.tgt?g.ach/g.tgt:0)+' of '+fmt(g.tgt)+' target',clsPct(g.tgt?g.ach/g.tgt:0))+
+    kpi('Entries',fmt(g.ent),label+' entries')+
+    kpi('Refund Rate',pct(g.ent?g.ref/g.ent:0),fmt(g.ref)+' requests',g.ref/Math.max(1,g.ent)>=0.2?'bad':'good')+
+    kpi('Revenue',money(g.amt),'Completed amount'));
+  const groups=groupsForMonth(state.month);
+  const all=calc(rows); // frontline teams only; rollups excluded
   document.getElementById('kpiGrid').innerHTML=
-    section('📋 JB (Coding Ninjas)','var(--teal)',
-      kpi('Achievement',fmtAch(jb.ach),pct(jb.tgt?jb.ach/jb.tgt:0)+' of '+fmt(jb.tgt)+' target',clsPct(jb.tgt?jb.ach/jb.tgt:0))+
-      kpi('Entries',fmt(jb.ent),'JB team entries')+
-      kpi('Refund Rate',pct(jb.ent?jb.ref/jb.ent:0),fmt(jb.ref)+' requests',jb.ref/Math.max(1,jb.ent)>=0.2?'bad':'good')+
-      kpi('Revenue',money(jb.amt),'Completed amount')
-    )+
-    section('🎓 Students','#059669',
-      kpi('Achievement',fmtAch(st.ach),pct(st.tgt?st.ach/st.tgt:0)+' of '+fmt(st.tgt)+' target',clsPct(st.tgt?st.ach/st.tgt:0))+
-      kpi('Entries',fmt(st.ent),'Students team entries')+
-      kpi('Refund Rate',pct(st.ent?st.ref/st.ent:0),fmt(st.ref)+' requests',st.ref/Math.max(1,st.ent)>=0.2?'bad':'good')+
-      kpi('Revenue',money(st.amt),'Completed amount')
-    )+
-    section('🔧 FDE','#ea580c',
-      kpi('Achievement',fmtAch(fde.ach),pct(fde.tgt?fde.ach/fde.tgt:0)+' of '+fmt(fde.tgt)+' target',clsPct(fde.tgt?fde.ach/fde.tgt:0))+
-      kpi('Entries',fmt(fde.ent),'FDE team entries')+
-      kpi('Refund Rate',pct(fde.ent?fde.ref/fde.ent:0),fmt(fde.ref)+' requests',fde.ref/Math.max(1,fde.ent)>=0.2?'bad':'good')+
-      kpi('Revenue',money(fde.amt),'Completed amount')
-    )+
-      section('💰 Revenue (Total)','var(--ink)',
-      kpi('Achievement',fmtAch(all.ach),pct(all.tgt?all.ach/all.tgt:0)+' of '+fmt(all.tgt)+' target',clsPct(all.tgt?all.ach/all.tgt:0))+
-      kpi('Entries',fmt(all.ent),'All teams')+
-      kpi('Refund Rate',pct(all.ent?all.ref/all.ent:0),fmt(all.ref)+' requests',all.ref/Math.max(1,all.ent)>=0.2?'bad':'good')+
-      kpi('Revenue',money(all.amt),'JB + Students + FDE')
-        );
+    groups.map(g=>cards(calc(rows.filter(r=>g.teams.includes(r.manager))),g.label)).join('')+
+    cards(all,'Revenue (Total)');
   requestAnimationFrame(()=>{
     document.querySelectorAll('#kpiGrid .kpi-value').forEach(el=>{
-      const raw=el.textContent.trim();
-      el.dataset.raw=raw;
-      el.dataset.val=raw.replace(/[₹%,]/g,'');
-      animateValue(el);
+      const raw=el.textContent.trim();el.dataset.raw=raw;el.dataset.val=raw.replace(/[₹%,]/g,'');animateValue(el);
     });
   });
 }
 function renderFunnel(rows){
-  const active=getActiveManagers(state.month);
+  const active=teamsForMonth(state.month);
   const f=rows.filter(r=>active.includes(r.manager));
   const entries=f.reduce((a,r)=>a+r.entries,0);
   const rfd=f.reduce((a,r)=>a+r.complete,0);
@@ -638,6 +603,9 @@ function renderFunnel(rows){
     </div>`;
 }
 function renderMOM(rows){
+  const jan=isNewMonth(state.month);
+  document.getElementById('momEyebrow').textContent=jan?'Frontline team view':'Manager view';
+  document.getElementById('momTeamHead').textContent=jan?'Team':'Manager';
   document.getElementById('momRows').innerHTML=[...rows].sort((a,b)=>b.achPct-a.achPct).map(r=>`<tr>
     <td><strong>${r.manager}</strong></td><td class="r">${fmt(r.entries)}</td><td class="r">${fmt(r.complete)}</td>
     <td class="r">${fmtAch(r.achievement)}</td><td class="r">${fmt(r.target)}</td>
@@ -647,6 +615,8 @@ function renderMOM(rows){
     <td class="r">${r.reqDrr.toFixed(1)}</td>
     <td class="r ${r.refRate>=0.2?'bad':'good'}">${pct(r.refRate)}</td>
   </tr>`).join('');
+  const rolls=state.rollups.filter(r=>r.month===state.month);
+  document.getElementById('rollupRows').innerHTML=rolls.length?`<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Reporting rollups (view only, not added to total)</div>`+rolls.map(r=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px"><span><strong>${r.label}</strong> <span style="color:var(--muted);font-size:11px">${r.teams.join(' + ')}</span></span><span>${fmtAch(r.achievement)} / ${fmt(r.target)} (${pct(r.achPct)}) · RFD ${fmt(r.complete)} · Refund ${pct(r.refRate)}</span></div>`).join(''):'';
 }
 
 function renderPace(rows){
@@ -668,25 +638,18 @@ function setFilter(manager){
 }
 
 function renderLeader(rows){
-  // Hide the filter tab of any manager not active in the selected month (Sneha after Aug 2026)
-  document.querySelectorAll('#bdeSection .ftab').forEach(b=>{
-    const name=b.textContent.trim();
-    b.style.display=(name==='All'||isManagerActive(name,state.month))?'':'none';
-  });
-  if(activeFilter!=='All'&&!isManagerActive(activeFilter,state.month)){
-    activeFilter='All';
-    document.querySelectorAll('#bdeSection .ftab').forEach(b=>b.classList.toggle('active',b.textContent==='All'));
-  }
+  const teams=teamsForMonth(state.month);
+  if(activeFilter!=='All'&&!teams.includes(activeFilter))activeFilter='All';
+  document.getElementById('leaderFilters').innerHTML=['All',...teams].map(t=>`<button class="ftab${activeFilter===t?' active':''}" onclick="setFilter('${t}')">${t}</button>`).join('');
   // Rule (Yogesh, 2026-12-14): people with target 0 (TLs/ATLs) are not
-  // counted in the BDE leaderboard. With no target, any achievement
-  // showed as 100% and put them above BDEs with real targets.
+  // counted in the BDE leaderboard.
   const filtered=(activeFilter==='All'?rows:rows.filter(r=>r.manager===activeFilter)).filter(r=>r.target>0);
   const top=[...filtered].sort((a,b)=>b.achPct-a.achPct||b.achievement-a.achievement||a.refRate-b.refRate).slice(0,12);
   document.getElementById('leaderRows').innerHTML=top.map((r,i)=>{
     const bc=i===0?'gold':i===1?'silver':i===2?'bronze':'';
     const st=r.status||(r.achPct>=1?'Ahead':r.achPct>=0.75?'On Track':r.refRate>=0.25?'At Risk':'Behind');
     const sc=st==='Ahead'?'good':st==='On Track'?'warn':'bad';
-        return`<tr style="border-left:4px solid ${TL_COLORS[r.manager]||'var(--line)'}"><td><span class="rank-badge ${bc}">${i+1}</span></td><td><strong>${r.counsellor}</strong></td><td style="color:${TL_COLORS[r.manager]};font-weight:600">${r.manager}</td>
+    return`<tr style="border-left:4px solid ${TL_COLORS[r.manager]||'var(--line)'}"><td><span class="rank-badge ${bc}">${i+1}</span></td><td><strong>${r.counsellor}</strong></td><td style="color:${TL_COLORS[r.manager]||'var(--ink)'};font-weight:600">${r.manager}</td>
       <td class="r">${fmtAch(r.achievement)}</td><td class="r">${fmt(r.target)}</td>
       <td style="min-width:110px"><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,r.achPct*100).toFixed(1)}%;background:${barColor(r.achPct)}"></div></div>
       <span class="${clsPct(r.achPct)}" style="font-size:11px">${pct(r.achPct)}</span></td>
@@ -743,17 +706,29 @@ function countEntriesByDay(sales,mk,manager){
 
 function renderTracker(){
   const primaryMonth=document.getElementById('trackerMonth').value;
+  // Product/TL options follow the tracker month: old groups till Dec,
+  // DA / Student / Gen AI JB frontline teams from Jan 2027.
+  const prodSel=document.getElementById('trackerProduct');
+  const prodGroups=groupsForMonth(primaryMonth||state.month);
+  const prodVals=['All',...prodGroups.map(g=>g.label.replace(' (Coding Ninjas)',''))];
+  if([...prodSel.options].map(o=>o.value).join('|')!==prodVals.join('|')){
+    const cur=prodSel.value;prodSel.innerHTML=prodVals.map(v=>`<option value="${v}">${v}</option>`).join('');
+    prodSel.value=prodVals.includes(cur)?cur:'All';
+  }
+  const tlOptions=['All',...teamsForMonth(primaryMonth||state.month)];
   const compareMonths=[...document.getElementById('trackerCompare').selectedOptions].map(o=>o.value).filter(Boolean);
   // Hide the TL option of any manager not active in the tracker month (Sneha after Aug 2026)
   const tlSel=document.getElementById('trackerTL');
-  [...tlSel.options].forEach(o=>{const hide=o.value!=='All'&&!isManagerActive(o.value,primaryMonth);o.hidden=hide;o.style.display=hide?'none':'';});
-  if(tlSel.value!=='All'&&!isManagerActive(tlSel.value,primaryMonth))tlSel.value='All';
+  if([...tlSel.options].map(o=>o.value).join('|')!==tlOptions.join('|')){
+    const cur=tlSel.value;tlSel.innerHTML=tlOptions.map(v=>`<option value="${v}">${v==='All'?'All TLs':v}</option>`).join('');
+    tlSel.value=tlOptions.includes(cur)?cur:'All';
+  }
   const tlFilter=tlSel.value;
   const view=document.getElementById('trackerView').value;
   if(!primaryMonth||!state.sales.length)return;
     const product=document.getElementById('trackerProduct').value;
-  const productManagers=product==='JB'?JB_MANAGERS:product==='Students'?STUDENTS_MANAGERS:product==='FDE'?FDE_MANAGERS:MANAGERS;
-  const tls=tlFilter==='All'?productManagers.filter(m=>isManagerActive(m,primaryMonth)):[tlFilter];
+  const productManagers=product==='All'?teamsForMonth(primaryMonth):(prodGroups.find(g=>g.label.replace(' (Coding Ninjas)','')===product)?.teams||teamsForMonth(primaryMonth));
+  const tls=tlFilter==='All'?productManagers:[tlFilter];
   const allMonths=[primaryMonth,...compareMonths];
   const allCounts={};
   allMonths.forEach(m=>{allCounts[m]={};tls.forEach(tl=>{allCounts[m][tl]=countEntriesByDay(state.sales,m,tl);});});
@@ -769,16 +744,16 @@ function renderTracker(){
   if(trackerChart)trackerChart.destroy();
   const datasets=[];
   tls.forEach(tl=>{
-    datasets.push({label:`${tl} (${mlabel(primaryMonth)})`,data:slots.map((_,i)=>getVal(primaryMonth,tl,slots[i],i)),borderColor:TL_COLORS[tl],backgroundColor:'transparent',borderWidth:2.5,pointRadius:4,tension:.3});
+    datasets.push({label:`${tl} (${mlabel(primaryMonth)})`,data:slots.map((_,i)=>getVal(primaryMonth,tl,slots[i],i)),borderColor:TL_COLORS[tl]||'#14213d',backgroundColor:'transparent',borderWidth:2.5,pointRadius:4,tension:.3});
     compareMonths.forEach((cm,ci)=>{
       const dash=ci===0?[6,3]:ci===1?[2,2]:[6,2,2,2];
-      datasets.push({label:`${tl} (${mlabel(cm)})`,data:slots.map((_,i)=>getVal(cm,tl,slots[i],i)),borderColor:`${TL_COLORS[tl]}${ci===0?'99':'66'}`,backgroundColor:'transparent',borderWidth:1.5,borderDash:dash,pointRadius:3,tension:.3});
+      datasets.push({label:`${tl} (${mlabel(cm)})`,data:slots.map((_,i)=>getVal(cm,tl,slots[i],i)),borderColor:`${TL_COLORS[tl]||'#14213d'}${ci===0?'99':'66'}`,backgroundColor:'transparent',borderWidth:1.5,borderDash:dash,pointRadius:3,tension:.3});
     });
   });
   trackerChart=new Chart(document.getElementById('trackerChart'),{type:'line',data:{labels:slots,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'top',labels:{font:{size:11},boxWidth:20}}},scales:{x:{ticks:{font:{size:10},maxRotation:45,autoSkip:true,maxTicksLimit:isWeekly?6:15},grid:{display:false}},y:{ticks:{font:{size:11},stepSize:1},grid:{color:'rgba(0,0,0,.05)'}}}}});
   // Table
   let thead='<tr><th>Date</th>';
-  tls.forEach(tl=>{thead+=`<th class="r" style="color:${TL_COLORS[tl]}">${tl} (${mlabel(primaryMonth)})</th>`;compareMonths.forEach(cm=>{thead+=`<th class="r" style="color:${TL_COLORS[tl]};opacity:.5">${tl} (${mlabel(cm)})</th>`;});});
+  tls.forEach(tl=>{thead+=`<th class="r" style="color:${TL_COLORS[tl]||'var(--ink)'}">${tl} (${mlabel(primaryMonth)})</th>`;compareMonths.forEach(cm=>{thead+=`<th class="r" style="color:${TL_COLORS[tl]};opacity:.5">${tl} (${mlabel(cm)})</th>`;});});
   thead+=`<th class="r">Total (${mlabel(primaryMonth)})</th>`;compareMonths.forEach(cm=>{thead+=`<th class="r" style="opacity:.5">Total (${mlabel(cm)})</th>`;});thead+='</tr>';
   const colTotals={};allMonths.forEach(m=>{tls.forEach(tl=>{colTotals[`${tl}_${m}`]=0;});});
   let tbody='';
@@ -794,7 +769,7 @@ function renderTracker(){
   });
   const grandTotals={};allMonths.forEach(m=>{grandTotals[m]=0;});
   let totalCells='';
-  tls.forEach(tl=>{const v=colTotals[`${tl}_${primaryMonth}`];grandTotals[primaryMonth]+=v;totalCells+=`<td class="r" style="color:${TL_COLORS[tl]};font-weight:700">${v}</td>`;compareMonths.forEach(cm=>{const vc=colTotals[`${tl}_${cm}`];grandTotals[cm]+=vc;totalCells+=`<td class="r" style="opacity:.6;font-weight:700">${vc}</td>`;});});
+  tls.forEach(tl=>{const v=colTotals[`${tl}_${primaryMonth}`];grandTotals[primaryMonth]+=v;totalCells+=`<td class="r" style="color:${TL_COLORS[tl]||'var(--ink)'};font-weight:700">${v}</td>`;compareMonths.forEach(cm=>{const vc=colTotals[`${tl}_${cm}`];grandTotals[cm]+=vc;totalCells+=`<td class="r" style="opacity:.6;font-weight:700">${vc}</td>`;});});
   let gTCells=`<td class="r" style="font-weight:700">${grandTotals[primaryMonth]}</td>`;compareMonths.forEach(cm=>{gTCells+=`<td class="r" style="opacity:.6;font-weight:700">${grandTotals[cm]}</td>`;});
   tbody+=`<tr style="background:var(--page);border-top:2px solid var(--line)"><td><strong>MTD Total</strong></td>${totalCells}${gTCells}</tr>`;
   document.getElementById('trackerTable').innerHTML=`<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
@@ -881,13 +856,13 @@ function renderProjection() {
 
   const weeks = getWeeksForMonth(monthKey);
   const totalWorkingDays = weeks.reduce((a, w) => a + w.workingDays, 0);
-  const managers = ['Azhaan','Aakash','Nazim', 'Richard', 'Priyanka', 'Sneha', 'Aman'];
+  const managers = teamsForMonth(monthKey);
   // Destroy old charts
   Object.values(projCharts).forEach(c => c.destroy());
   projCharts = {};
 
  const OVERALL_TARGET_PCT = 1.00;
- const allManagers = ['Azhaan','Aakash', 'Nazim', 'Richard', 'Priyanka', 'Sneha', 'Aman'];  // ── Overall section ──────────────────────────────────────
+ const allManagers = managers; // frontline teams only, rollups excluded
   const overallMomRows = allManagers.map(m => state.mom.find(r => r.month === monthKey && r.manager === m)).filter(Boolean);
   const overallMonthlyTarget = overallMomRows.reduce((a, r) => a + r.target, 0);
   const overallGoalTarget = overallMonthlyTarget * OVERALL_TARGET_PCT;
@@ -960,7 +935,7 @@ return { ...w, weekTarget, actual, deficit, status, complete, inProgress };
     if (!momRow) return '';
 
     const monthlyTarget = momRow.target;
-    const goalTarget = monthlyTarget * PROJ_TARGET_PCT[manager];
+    const goalTarget = monthlyTarget * (PROJ_TARGET_PCT[manager]||1);
 
     // Build week data with deficit carry-forward
 const weekData = weeks.map((w, i) => {
@@ -1026,15 +1001,15 @@ return { ...w, weekTarget, actual, deficit, status, complete, inProgress };
       <div style="border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
           <div>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:${TL_COLORS[manager]};letter-spacing:.05em">${manager}</div>
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:${TL_COLORS[manager]||'var(--ink)'};letter-spacing:.05em">${manager}</div>
             <div style="font-size:18px;font-weight:700;margin-top:2px">
-              ${fmtAch(totalActual)} <span style="font-size:13px;color:var(--muted)">of ${goalTarget.toFixed(1)} goal (${monthlyTarget} target × ${Math.round(PROJ_TARGET_PCT[manager]*100)}%)</span>
+              ${fmtAch(totalActual)} <span style="font-size:13px;color:var(--muted)">of ${goalTarget.toFixed(1)} goal (${monthlyTarget} target × ${Math.round((PROJ_TARGET_PCT[manager]||1)*100)}%)</span>
             </div>
           </div>
           <div style="display:flex;gap:12px;flex-wrap:wrap">
             <div style="text-align:right">
               <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700">Achievement</div>
-              <div style="font-size:18px;font-weight:700;color:${TL_COLORS[manager]}">${((totalActual/goalTarget)*100).toFixed(1)}%</div>
+              <div style="font-size:18px;font-weight:700;color:${TL_COLORS[manager]||'var(--ink)'}">${((totalActual/goalTarget)*100).toFixed(1)}%</div>
             </div>
           </div>
         </div>
@@ -1075,7 +1050,7 @@ projCharts['Overall'] = new Chart(document.getElementById('projChart_Overall'), 
     const momRow = state.mom.find(r => r.month === monthKey && r.manager === manager);
     if (!momRow) return;
     const weeks = getWeeksForMonth(monthKey);
-    const goalTarget = momRow.target * PROJ_TARGET_PCT[manager];
+    const goalTarget = momRow.target * (PROJ_TARGET_PCT[manager]||1);
     const totalWorkingDays = weeks.reduce((a, w) => a + w.workingDays, 0);
     let cumActual = 0, cumProj = 0;
 const labels = [], projData = [], actualData = [], flatData = [];
@@ -1100,8 +1075,8 @@ weeks.forEach((w, i) => {
       data: {
         labels,
         datasets: [
-          { label: 'Actual (cumulative)', data: actualData, borderColor: TL_COLORS[manager], backgroundColor: `${TL_COLORS[manager]}22`, borderWidth: 2.5, pointRadius: 5, tension: .3, fill: true },
-          { label: `${Math.round(PROJ_TARGET_PCT[manager]*100)}% Target (flat)`, data: flatData, borderColor: '#687386', backgroundColor: 'transparent', borderWidth: 1.5, borderDash: [2, 2], pointRadius: 0, tension: .3 },
+          { label: 'Actual (cumulative)', data: actualData, borderColor: TL_COLORS[manager]||'#14213d', backgroundColor: `${TL_COLORS[manager]||'#14213d'}22`, borderWidth: 2.5, pointRadius: 5, tension: .3, fill: true },
+          { label: `${Math.round((PROJ_TARGET_PCT[manager]||1)*100)}% Target (flat)`, data: flatData, borderColor: '#687386', backgroundColor: 'transparent', borderWidth: 1.5, borderDash: [2, 2], pointRadius: 0, tension: .3 },
         ]
       },
       options: {
@@ -1141,17 +1116,16 @@ function initReport(){
 
 function refreshBdeChecklist(){
   const selectedMonths=[...document.getElementById('reportMonths').selectedOptions].map(o=>o.value);
-  // Hide team options for managers who left when every selected report month is after their cutoff
+  // Team options follow the selected months (old managers till Dec,
+  // January frontline teams from 2027-01).
   const teamSel=document.getElementById('reportTeam');
-  Object.keys(INACTIVE_MANAGERS).forEach(mgr=>{
-    const opt=[...teamSel.options].find(o=>o.value===mgr);
-    if(opt){
-      const hide=selectedMonths.length>0&&selectedMonths.every(m=>!isManagerActive(mgr,m));
-      opt.hidden=hide;opt.style.display=hide?'none':'';
-      if(hide&&teamSel.value===mgr)teamSel.value='All';
-    }
-  });
-  const team=teamSel.value;
+  const reportTeams=[...new Set((selectedMonths.length?selectedMonths:[state.month]).flatMap(m=>teamsForMonth(m)))];
+  const teamVals=['All',...reportTeams];
+  if([...teamSel.options].map(o=>o.value).join('|')!==teamVals.join('|')){
+    const cur=teamSel.value;teamSel.innerHTML=teamVals.map(v=>`<option value="${v}">${v==='All'?'All Teams':v}</option>`).join('');
+    teamSel.value=teamVals.includes(cur)?cur:'All';
+  }
+  const team=teamSel.value||'All';
 
   // Only show BDEs who belonged to the selected team IN the selected months
   // If no months selected, show all
@@ -1159,13 +1133,13 @@ function refreshBdeChecklist(){
     ? state.bde.filter(r=>selectedMonths.includes(r.month)&&(team==='All'||r.manager===team))
     : state.bde.filter(r=>team==='All'||r.manager===team);
 
-  const bdes=[...new Map(relevantBde.map(r=>[r.key,{name:r.counsellor,manager:r.manager,key:r.key}])).values()].sort((a,b)=>a.name.localeCompare(b.name));
+  const bdes=[...new Map(relevantBde.map(r=>[r.key+'|'+r.manager,{name:r.counsellor,manager:r.manager,key:r.key,id:r.key+'|'+r.manager}])).values()].sort((a,b)=>a.name.localeCompare(b.name)||a.manager.localeCompare(b.manager));
 
   let savedBdes=[];
   try{savedBdes=JSON.parse(localStorage.getItem(REPORT_STORAGE_KEY)||'{}').bdes||[];}catch(e){}
   document.getElementById('bdeChecklist').innerHTML=bdes.map(b=>`
     <label class="bde-item">
-      <input type="checkbox" value="${b.key}" data-name="${b.name}" data-manager="${b.manager}" ${savedBdes.length===0||savedBdes.includes(b.key)?'checked':''} onchange="saveReportSettings()">
+      <input type="checkbox" value="${b.id}" data-key="${b.key}" data-name="${b.name}" data-manager="${b.manager}" ${savedBdes.length===0||savedBdes.includes(b.id)||savedBdes.includes(b.key)?'checked':''} onchange="saveReportSettings()">
       <span>${b.name} <span style="color:var(--muted);font-size:10px">(${b.manager})</span></span>
     </label>`).join('');
 }
@@ -1186,7 +1160,7 @@ function saveReportSettings(){
 function buildReport(){
   saveReportSettings();
   const months=[...document.getElementById('reportMonths').selectedOptions].map(o=>o.value);
-  const selectedBdes=[...document.querySelectorAll('#bdeChecklist input:checked')].map(cb=>({key:cb.value,name:cb.dataset.name,manager:cb.dataset.manager}));
+  const selectedBdes=[...document.querySelectorAll('#bdeChecklist input:checked')].map(cb=>({key:cb.dataset.key||cb.value.split('|')[0],id:cb.value,name:cb.dataset.name,manager:cb.dataset.manager}));
   const metrics=[...document.querySelectorAll('#metricGrid input:checked')].map(cb=>cb.value);
 
   if(!months.length){document.getElementById('reportOutput').innerHTML='<div style="color:var(--muted);padding:20px">Please select at least one month.</div>';return;}
@@ -1196,7 +1170,7 @@ function buildReport(){
   const team=document.getElementById('reportTeam').value;
   const filtered=state.bde.filter(r=>
     months.includes(r.month) &&
-    selectedBdes.some(b=>b.key===r.key) &&
+    selectedBdes.some(b=>b.key===r.key&&b.manager===r.manager) &&
     (team==='All' || r.manager===team) // only include months where BDE was in selected team
   );
 
@@ -1300,16 +1274,16 @@ function buildReport(){
 // ── Export functions ──────────────────────────────────────────
 function exportReportText(){
   const months=[...document.getElementById('reportMonths').selectedOptions].map(o=>o.value);
-  const selectedBdes=[...document.querySelectorAll('#bdeChecklist input:checked')].map(cb=>({key:cb.value,name:cb.dataset.name,manager:cb.dataset.manager}));
+  const selectedBdes=[...document.querySelectorAll('#bdeChecklist input:checked')].map(cb=>({key:cb.dataset.key||cb.value.split('|')[0],id:cb.value,name:cb.dataset.name,manager:cb.dataset.manager}));
   const metrics=[...document.querySelectorAll('#metricGrid input:checked')].map(cb=>cb.value);
   if(!months.length||!selectedBdes.length){alert('Please generate a report first.');return;}
-  const filtered=state.bde.filter(r=>months.includes(r.month)&&selectedBdes.some(b=>b.key===r.key));
+  const filtered=state.bde.filter(r=>months.includes(r.month)&&selectedBdes.some(b=>b.key===r.key&&b.manager===r.manager));
   let text=`📊 Custom Report — ${months.map(mlabel).join(', ')}\n`;
   text+=`BDEs: ${selectedBdes.map(b=>b.name).join(', ')}\n\n`;
   selectedBdes.forEach(bde=>{
     text+=`👤 ${bde.name} (${bde.manager})\n`;
     months.forEach(m=>{
-      const row=filtered.find(r=>r.month===m&&r.key===bde.key);
+      const row=filtered.find(r=>r.month===m&&r.key===bde.key&&r.manager===bde.manager);
       if(row){text+=`  ${mlabel(m)}: Entries ${row.entries} | RFD ${row.complete} | Ach ${fmtAch(row.achievement)} | Refunds ${row.refunds}\n`;}
     });
     text+='\n';
@@ -1319,17 +1293,17 @@ function exportReportText(){
 
 function exportReportCSV(){
   const months=[...document.getElementById('reportMonths').selectedOptions].map(o=>o.value);
-  const selectedBdes=[...document.querySelectorAll('#bdeChecklist input:checked')].map(cb=>({key:cb.value,name:cb.dataset.name,manager:cb.dataset.manager}));
+  const selectedBdes=[...document.querySelectorAll('#bdeChecklist input:checked')].map(cb=>({key:cb.dataset.key||cb.value.split('|')[0],id:cb.value,name:cb.dataset.name,manager:cb.dataset.manager}));
   const metrics=[...document.querySelectorAll('#metricGrid input:checked')].map(cb=>cb.value);
   if(!months.length||!selectedBdes.length){alert('Please generate a report first.');return;}
-  const filtered=state.bde.filter(r=>months.includes(r.month)&&selectedBdes.some(b=>b.key===r.key));
+  const filtered=state.bde.filter(r=>months.includes(r.month)&&selectedBdes.some(b=>b.key===r.key&&b.manager===r.manager));
   let csv='BDE,Team';
   months.forEach(m=>{metrics.forEach(met=>{csv+=`,${METRIC_LABELS[met]} (${mlabel(m)})`;});});
   csv+='\n';
   selectedBdes.forEach(bde=>{
     csv+=`${bde.name},${bde.manager}`;
     months.forEach(m=>{
-      const row=filtered.find(r=>r.month===m&&r.key===bde.key);
+      const row=filtered.find(r=>r.month===m&&r.key===bde.key&&r.manager===bde.manager);
       metrics.forEach(met=>{
         const v=row?row[met==='refRate'?'refRate':met==='achPct'?'achPct':met]||0:0;
         csv+=`,${met==='refRate'||met==='achPct'?pct(v):met==='achievement'?fmtAch(v):fmt(v)}`;
@@ -1344,69 +1318,55 @@ function exportReportCSV(){
 function renderTrend(momRows){
   const allMonths=[...new Set(momRows.map(r=>r.month))].sort();
   const view=document.getElementById('trendView')?.value||'cumulative';
-  const teams=document.getElementById('trendTeams')?.value||'All';
   const from=document.getElementById('trendFrom')?.value||allMonths[0];
   const to=document.getElementById('trendTo')?.value||allMonths.at(-1);
   const months=allMonths.filter(m=>m>=from&&m<=to);
+  const janInRange=months.some(m=>isNewMonth(m));
+  // Canonical verticals so Dec and Jan can sit on one chart without
+  // double counting: JB->DA, Students->Student, FDE->Gen AI JB.
+  const canon=g=>g==='JB'?'DA':g==='Students'?'Student':g==='FDE'?'Gen AI JB':g;
+  const groupDefs=[
+    {key:'DA',label:janInRange?'DA':'JB',color:'#087f8c',rgba:'rgba(8,127,140,.75)'},
+    {key:'Student',label:janInRange?'Student':'Students',color:'#059669',rgba:'rgba(5,150,105,.75)'},
+    {key:'Gen AI JB',label:janInRange?'Gen AI JB':'FDE',color:'#ea580c',rgba:'rgba(234,88,12,.75)'},
+  ];
+  const teamSel=document.getElementById('trendTeams');
+  const teamVals=['All',...groupDefs.map(g=>g.key)];
+  if(teamSel&&[...teamSel.options].map(o=>o.value).join('|')!==teamVals.join('|')){
+    const cur=teamSel.value;
+    teamSel.innerHTML='<option value="All">All Teams</option>'+groupDefs.map(g=>`<option value="${g.key}">${g.label}</option>`).join('');
+    teamSel.value=teamVals.includes(cur)?cur:'All';
+  }
+  const teams=teamSel?.value||'All';
   if(trendChart)trendChart.destroy();
-
-  const JB=['Azhaan','Nazim','Priyanka','Sneha','Richard'];
-  const ST=['Aman'];
-  const FDE=['Aakash'];
-  const filtered=momRows.filter(r=>isManagerActive(r.manager,r.month)&&months.includes(r.month));
-  const sumFor=(mans,m)=>filtered.filter(r=>r.month===m&&mans.includes(r.manager)).reduce((a,r)=>a+r.achievement,0);
-  const tgtFor=(mans,m)=>filtered.filter(r=>r.month===m&&mans.includes(r.manager)).reduce((a,r)=>a+r.target,0);
-  const managersFor=teams==='JB'?JB:teams==='Students'?ST:teams==='FDE'?FDE:MANAGERS;
-
-  const colors={JB:'#087f8c',Students:'#059669',FDE:'#ea580c',Ach:'#14213d',Tgt:'#b42318'};
+  const filtered=momRows.filter(r=>months.includes(r.month)&&(isNewMonth(r.month)||isManagerActive(r.manager,r.month)));
+  const sumFor=(key,m)=>filtered.filter(r=>r.month===m&&(key==='All'||canon(r.productGroup)===key)).reduce((a,r)=>a+r.achievement,0);
+  const tgtFor=(key,m)=>filtered.filter(r=>r.month===m&&(key==='All'||canon(r.productGroup)===key)).reduce((a,r)=>a+r.target,0);
   let datasets=[];
-
   if(view==='cumulative'){
-    // Single pair: Total Ach bar + Target line for selected teams
-    const achData=months.map(m=>sumFor(managersFor,m));
-    const tgtData=months.map(m=>tgtFor(managersFor,m));
     datasets=[
-      {label:'Achievement',data:achData,type:'bar',backgroundColor:'rgba(8,127,140,.7)',borderRadius:4,maxBarThickness:48,order:2},
-      {label:'Target',data:tgtData,type:'line',borderColor:'#b42318',backgroundColor:'transparent',borderWidth:2.5,borderDash:[6,3],pointRadius:4,pointBackgroundColor:'#b42318',tension:.3,order:1}
+      {label:'Achievement',data:months.map(m=>sumFor(teams,m)),type:'bar',backgroundColor:'rgba(8,127,140,.7)',borderRadius:4,maxBarThickness:48,order:2},
+      {label:'Target',data:months.map(m=>tgtFor(teams,m)),type:'line',borderColor:'#b42318',backgroundColor:'transparent',borderWidth:2.5,borderDash:[6,3],pointRadius:4,pointBackgroundColor:'#b42318',tension:.3,order:1}
     ];
   }else{
-    // By vertical: stacked bars (Ach) + Target line per selected team(s)
-    const teamsToShow=teams==='All'?[['JB',JB,'rgba(8,127,140,.75)'],['Students',ST,'rgba(5,150,105,.75)'],['FDE',FDE,'rgba(234,88,12,.75)']]
-      :[[teams,managersFor,teams==='JB'?'rgba(8,127,140,.75)':teams==='Students'?'rgba(5,150,105,.75)':'rgba(234,88,12,.75)']];
-    teamsToShow.forEach(([name,mgrs,color],i)=>{
-      datasets.push({label:name+' Ach',data:months.map(m=>sumFor(mgrs,m)),type:'bar',backgroundColor:color,borderRadius:4,maxBarThickness:36,stack:'ach',order:3});
-      datasets.push({label:name+' Target',data:months.map(m=>tgtFor(mgrs,m)),type:'line',borderColor:'#b42318',backgroundColor:'transparent',borderWidth:2,borderDash:[5,3],pointRadius:3,tension:.3,order:1});
+    const show=teams==='All'?groupDefs:groupDefs.filter(g=>g.key===teams);
+    show.forEach(g=>{
+      datasets.push({label:g.label+' Ach',data:months.map(m=>sumFor(g.key,m)),type:'bar',backgroundColor:g.rgba,borderRadius:4,maxBarThickness:36,stack:'ach',order:3});
+      datasets.push({label:g.label+' Target',data:months.map(m=>tgtFor(g.key,m)),type:'line',borderColor:'#b42318',backgroundColor:'transparent',borderWidth:2,borderDash:[5,3],pointRadius:3,tension:.3,order:1});
     });
   }
-
   trendChart=new Chart(document.getElementById('trendChart'),{
-    type:'bar',
-    data:{labels:months.map(mlabel),datasets},
-    options:{
-      responsive:true,maintainAspectRatio:false,
-      interaction:{mode:'index',intersect:false},
-      plugins:{
-        legend:{display:false},
-        tooltip:{backgroundColor:'#14213d',padding:10,cornerRadius:6,titleFont:{size:13,weight:'bold'},bodyFont:{size:12},
-          callbacks:{label:ctx=>' '+ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)}}
-      },
-      scales:{
-        x:{stacked:view==='vertical',ticks:{font:{size:12},maxRotation:40},grid:{display:false}},
-        y:{stacked:view==='vertical',ticks:{font:{size:12},padding:6},grid:{color:'rgba(0,0,0,.06)'},border:{display:false}}
-      }
-    }
+    type:'bar',data:{labels:months.map(mlabel),datasets},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#14213d',padding:10,cornerRadius:6,titleFont:{size:13,weight:'bold'},bodyFont:{size:12},callbacks:{label:ctx=>' '+ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)}}},
+      scales:{x:{stacked:view==='vertical',ticks:{font:{size:12},maxRotation:40},grid:{display:false}},y:{stacked:view==='vertical',ticks:{font:{size:12},padding:6},grid:{color:'rgba(0,0,0,.06)'},border:{display:false}}}}
   });
-
-  // Legend
   const lg=document.getElementById('trendLegend');
   if(view==='cumulative'){
-    lg.innerHTML=`
-<span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:rgba(8,127,140,.7);display:inline-block"></span>Achievement</span>
-<span style="display:flex;align-items:center;gap:5px"><span style="width:16px;border-top:2.5px dashed #b42318;display:inline-block"></span>Target</span>`;
+    lg.innerHTML=`<span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:rgba(8,127,140,.7);display:inline-block"></span>Achievement</span><span style="display:flex;align-items:center;gap:5px"><span style="width:16px;border-top:2.5px dashed #b42318;display:inline-block"></span>Target</span>`;
   }else{
-    const teamsToShow=teams==='All'?[['JB','#087f8c'],['Students','#059669'],['FDE','#ea580c']]:[[teams,teams==='JB'?'#087f8c':teams==='Students'?'#059669':'#ea580c']];
-    lg.innerHTML=teamsToShow.map(([n,c])=>`<span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:${c};display:inline-block"></span>${n} Ach</span>`).join('')+
-`<span style="display:flex;align-items:center;gap:5px"><span style="width:16px;border-top:2px dashed #b42318;display:inline-block"></span>Target</span>`;
+    const show=teams==='All'?groupDefs:groupDefs.filter(g=>g.key===teams);
+    lg.innerHTML=show.map(g=>`<span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:${g.color};display:inline-block"></span>${g.label} Ach</span>`).join('')+`<span style="display:flex;align-items:center;gap:5px"><span style="width:16px;border-top:2px dashed #b42318;display:inline-block"></span>Target</span>`;
   }
 }
 function goTo(id){document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}

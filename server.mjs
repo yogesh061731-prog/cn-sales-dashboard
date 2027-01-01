@@ -1,5 +1,6 @@
 import http from "node:http";
 import fs from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,124 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");
 const SHEET_ID = "1tXZjag4kJYqO2ZG5EXwKp559dkUiC3lgoSRiEs1yA-4";
 const PORT = Number(process.env.PORT || 4173);
+const RESTRUCTURE_MONTH = "2027-01";
+const DISABLE_NOTIFICATIONS = process.env.DISABLE_NOTIFICATIONS === "1";
+const FIXTURE_FILE = process.env.SALES_DASHBOARD_FIXTURE_JSON || "";
+
+// January 2027 restructuring (confirmed by Yogesh, 2027-01-01).
+// Team Mapping in the sheet is month-effective: for a sale/target month,
+// use that month's mapping snapshot if present, otherwise carry forward
+// the latest earlier snapshot. A future snapshot never rewrites past
+// months. Mid-month transfers therefore take effect from the next month
+// unless Yogesh approves a genuine-error correction to the frozen month.
+// This built-in January snapshot is only a fallback if the Team Mapping
+// tab is absent or empty, so the dashboard still works before sheet setup.
+const JAN_TEAMS = [
+  { team: "Nancy", leaderKey: "nancy", productGroup: "Student", reportingManager: "Aman", bdes: ["Sourav", "Vani", "Ansh"] },
+  { team: "Pranjali", leaderKey: "pranjali", productGroup: "Student", reportingManager: "Aman", bdes: ["Alisha", "Shubham B", "Tejas"] },
+  { team: "Aman", leaderKey: "aman", productGroup: "Student", reportingManager: "Yogesh", bdes: ["Sushant", "Abhinav", "Anshul", "Aryan", "Shalini", "Varsha", "Tanishika"] },
+  { team: "Aakash", leaderKey: "aakash", productGroup: "Gen AI JB", reportingManager: "Richard", bdes: ["Subham", "Rudraksh", "Samuel", "Neelesh", "Soumendu", "Charu", "Giriraj"] },
+  { team: "Rishab", leaderKey: "rishab", productGroup: "DA", reportingManager: "Richard", bdes: ["Palak", "Gevi", "Reasul"] },
+  { team: "Toffa", leaderKey: "toffa", productGroup: "DA", reportingManager: "Richard", bdes: ["Amrinder", "Vansh", "Ayush", "Divya", "Uday"] },
+  { team: "Priyanka", leaderKey: "priyanka", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Hemant", "Daksh", "Sameer", "Kushal", "Harsh", "Tushar", "Gurleen", "Shraddha", "Randeep"] },
+  { team: "Azhaan", leaderKey: "azhaan", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Sanchit", "Siddharth", "Bhugarb", "Rishabh", "Harshit", "Disha", "Anushka", "Bhavi", "Priyanshu"] },
+  { team: "Ishanvi", leaderKey: "ishanvi", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Riya", "Arpit", "Soham"] },
+];
+const JAN_ROLLUPS = [
+  { manager: "Richard", label: "Richard Rollup", teams: ["Aakash", "Rishab", "Toffa"] },
+  { manager: "Aman", label: "Aman Rollup", teams: ["Aman", "Nancy", "Pranjali"] },
+];
+// Spelling variants seen in the sheet/plan. Shubham B (Student, Pranjali)
+// and Subham (Gen AI JB, Aakash) are treated as two different people, as
+// in December data; Sales Input dropdowns must use those exact spellings.
+const COUNSELLOR_ALIASES = {
+  sidharth: "siddharth",
+  shradha: "shraddha",
+  ishanvi: "ishanvi",
+  azhan: "azhaan",
+};
+function counsellorKeyOf(name) {
+  const first = norm(name).replace(/[^a-z ]/g, " ").trim().split(" ")[0] || "";
+  return COUNSELLOR_ALIASES[first] || first;
+}
+function builtInMappingRows() {
+  const rows = [];
+  for (const t of JAN_TEAMS) {
+    rows.push({ effectiveMonth: RESTRUCTURE_MONTH, bdeKey: t.leaderKey, bdeName: t.team, team: t.team, reportingManager: t.reportingManager, productGroup: t.productGroup, active: true, notes: "TL/ATL" });
+    for (const bde of t.bdes) rows.push({ effectiveMonth: RESTRUCTURE_MONTH, bdeKey: counsellorKeyOf(bde), bdeName: bde, team: t.team, reportingManager: t.reportingManager, productGroup: t.productGroup, active: true, notes: "" });
+  }
+  return rows;
+}
+function parseMonthValue(v) {
+  const s = clean(v);
+  if (/^\d{4}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 7);
+  const dmy = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+  if (dmy) return `${dmy[3]}-${String(dmy[2]).padStart(2, "0")}`;
+  const serial = Number(s);
+  if (serial > 30000 && serial < 80000) {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  }
+  return "";
+}
+function parseDateParts(dateRaw) {
+  const s = clean(dateRaw);
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return { year: Number(iso[1]), monthNum: Number(iso[2]), day: Number(iso[3]), month: `${iso[1]}-${String(iso[2]).padStart(2, "0")}` };
+  const sep = s.includes("/") ? "/" : "-";
+  const parts = s.split(sep);
+  if (parts.length !== 3) return null;
+  const a = Number(parts[0]), b = Number(parts[1]), c = Number(parts[2]);
+  if (c >= 1000) return { year: c, monthNum: b, day: a, month: `${c}-${String(b).padStart(2, "0")}` };
+  if (a >= 1000) return { year: a, monthNum: b, day: c, month: `${a}-${String(b).padStart(2, "0")}` };
+  return null;
+}
+function bucketOf(statusRaw) {
+  const sn = norm(statusRaw);
+  if (["full payment recieved", "full payment received", "manual payment"].includes(sn)) return "Complete/RFD";
+  if (sn === "refund requested") return "Refund Requested";
+  if (sn === "down payment") return "Down Payment";
+  if (sn === "loan in progress") return "Loan In Progress";
+  return "Other";
+}
+function amountOf(v) {
+  const ar = clean(v).toLowerCase().replace(/,/g, "").replace(/\s+/g, "");
+  const mul = ar.endsWith("k") ? 1000 : 1;
+  return (parseFloat(ar.endsWith("k") ? ar.slice(0, -1) : ar) || 0) * mul;
+}
+function achievementValue(productGroup, totalAmount, dpAmount) {
+  if (productGroup === "Student" || productGroup === "Students") {
+    if (totalAmount < 50000) return 0.25;
+    if (totalAmount < 91000) return 1;
+    return 2;
+  }
+  if (productGroup === "FDE") return totalAmount >= 80000 ? 1 : 0.5;
+  // DA / JB / Gen AI JB slab (Aakash moved to this slab from Jan 2027).
+  if (totalAmount < 100000) return 0.5;
+  if (dpAmount === 1000) return 0.8;
+  return 1;
+}
+function oldProductGroup(manager) {
+  if (manager === "Aman") return "Students";
+  if (manager === "Aakash") return "FDE";
+  return "JB";
+}
+function workingDayInfo(month) {
+  const [y, m] = month.split("-").map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let total = 0;
+  for (let d = 1; d <= days; d++) if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() !== 0) total++;
+  const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const cur = `${ist.getFullYear()}-${String(ist.getMonth() + 1).padStart(2, "0")}`;
+  let elapsed = 0;
+  if (month < cur) elapsed = total;
+  else if (month === cur) {
+    for (let d = 1; d <= ist.getDate(); d++) if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() !== 0) elapsed++;
+  }
+  return { total, elapsed };
+}
+
 
 // ── Email config ─────────────────────────────────────────────
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
@@ -228,8 +347,8 @@ async function loadWorkbookXlsx() {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`HTTP ${response.status} for XLSX export`);
   // Only the tabs the dashboard reads; the rest (Source Reconciliation,
-  // TS, Target Sheet, Manual Targets, Dashboard) are never parsed.
-  const onlyNames = new Set(["Rebuilt MOM", "Rebuilt BDE Rankings", "Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aakash"]);
+  // TS, Target Sheet, Dashboard) are never parsed.
+  const onlyNames = new Set(["Rebuilt MOM", "Rebuilt BDE Rankings", "Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aakash", "Sales Input", "Team Mapping", "Manual Targets"]);
   return parseXlsxWorkbook(Buffer.from(await response.arrayBuffer()), onlyNames);
 }
 
@@ -280,25 +399,252 @@ function parseBDE(rows) {
     }));
 }
 
+// ── January 2027 restructuring data builders ─────────────────
+function parseTeamMapping(rows) {
+  return rowsToObjects(rows).map(r => ({
+    effectiveMonth: parseMonthValue(findVal(r, "effective month", "month")),
+    bdeKey: counsellorKeyOf(findVal(r, "bde key", "counsellor key") || findVal(r, "bde name", "bde", "counsellor name")),
+    bdeName: clean(findVal(r, "bde name", "bde", "counsellor name", "display name")),
+    team: clean(findVal(r, "frontline team", "team", "manager")),
+    reportingManager: clean(findVal(r, "reporting manager", "reporting")),
+    productGroup: clean(findVal(r, "product group", "product")) || "DA",
+    active: !["no", "false", "0", "inactive"].includes(norm(findVal(r, "active") || "yes")),
+    notes: clean(findVal(r, "notes", "note", "role")),
+  })).filter(r => r.effectiveMonth && r.bdeKey && r.team);
+}
+function parseManualTargets(rows) {
+  return rowsToObjects(rows).map(r => ({
+    month: parseMonthValue(r.month),
+    manager: clean(r.manager),
+    bdeKey: counsellorKeyOf(findVal(r, "counsellor key", "bde key") || findVal(r, "display name", "bde name")),
+    bdeName: clean(findVal(r, "display name", "bde name", "bde/counsellor")),
+    target: parseNum(findVal(r, "monthly target", "target")),
+  })).filter(r => r.month >= RESTRUCTURE_MONTH && r.bdeKey);
+}
+function parseSalesInput(rows) {
+  const headerIdx = rows.findIndex(r => {
+    const h = r.map(x => norm(x));
+    return h.some(x => x.includes("counsellor")) && h.some(x => x.includes("learner") || x.includes("total amount") || x.includes("status"));
+  });
+  if (headerIdx < 0) return [];
+  const hdr = rows[headerIdx].map(h => norm(h));
+  const col = (...names) => {
+    for (const n of names) { const i = hdr.indexOf(n); if (i >= 0) return i; }
+    for (const n of names) { const i = hdr.findIndex(h => n.split(" ").every(w => h.includes(w))); if (i >= 0) return i; }
+    return -1;
+  };
+  const idx = {
+    date: col("enrollment date", "date"), counsellor: col("counsellor name", "counsellor", "bde name"),
+    learner: col("learner's name", "learner name", "learner"), amount: col("total amount", "amount"),
+    status: col("status", "loan stage"), dp: col("dp amount", "dp"),
+  };
+  const out = [];
+  for (let i = headerIdx + 1; i < rows.length; i++) {
+    const row = rows[i];
+    const dateRaw = clean(row[idx.date] || "");
+    const parsed = parseDateParts(dateRaw);
+    if (!parsed || parsed.month < RESTRUCTURE_MONTH) continue;
+    const counsellor = clean(row[idx.counsellor] || "");
+    const learner = clean(row[idx.learner] || "");
+    const statusRaw = clean(row[idx.status] || "");
+    if (!counsellor && !learner && !statusRaw) continue;
+    out.push({
+      date: dateRaw, month: parsed.month, counsellor, counsellorKey: counsellorKeyOf(counsellor),
+      learner, amount: amountOf(row[idx.amount] || ""), dpAmount: amountOf(row[idx.dp] || ""),
+      status: statusRaw, bucket: bucketOf(statusRaw),
+    });
+  }
+  return out;
+}
+function buildJanData({ salesInputRows, teamMappingRows, manualTargetRows }) {
+  const quality = { mappingSource: "Team Mapping tab", mappingMonthUsed: {}, duplicateMappingKeys: [], duplicateTargetKeys: [], duplicateBdeNames: [], unmappedSales: [], missingTargets: [] };
+  let mappingRows = parseTeamMapping(teamMappingRows || []);
+  if (!mappingRows.length) { mappingRows = builtInMappingRows(); quality.mappingSource = "built-in January 2027 fallback (Team Mapping tab absent or empty)"; }
+  const snapshots = new Map();
+  for (const r of mappingRows) {
+    if (!snapshots.has(r.effectiveMonth)) snapshots.set(r.effectiveMonth, []);
+    snapshots.get(r.effectiveMonth).push(r);
+  }
+  const snapshotMonths = [...snapshots.keys()].sort();
+  const snapshotFor = (month) => {
+    const usable = snapshotMonths.filter(m => m <= month).at(-1);
+    if (usable) { quality.mappingMonthUsed[month] = usable; return snapshots.get(usable); }
+    quality.mappingMonthUsed[month] = RESTRUCTURE_MONTH + " (built-in fallback)";
+    return builtInMappingRows();
+  };
+  const targets = parseManualTargets(manualTargetRows || []);
+  const salesIn = parseSalesInput(salesInputRows || []);
+  const months = [...new Set([...targets.map(r => r.month), ...salesIn.map(r => r.month)])].sort();
+  const momRows = [], bdeRows = [], sales = [], rollupRows = [];
+  for (const month of months) {
+    const snapshot = snapshotFor(month);
+    const byKey = new Map();
+    const nameTeams = new Map();
+    for (const r of snapshot) {
+      if (!nameTeams.has(r.bdeKey)) nameTeams.set(r.bdeKey, new Set());
+      nameTeams.get(r.bdeKey).add(r.team);
+      if (!r.active) continue;
+      if (byKey.has(r.bdeKey)) quality.duplicateMappingKeys.push({ month, bdeKey: r.bdeKey, teams: [byKey.get(r.bdeKey).team, r.team] });
+      else byKey.set(r.bdeKey, r);
+    }
+    for (const [key, teams] of nameTeams) if (teams.size > 1) quality.duplicateBdeNames.push({ month, bdeKey: key, teams: [...teams] });
+    const leaderKeyByTeam = new Map();
+    for (const r of snapshot) if (r.active && (norm(r.notes).includes("tl") || norm(r.notes).includes("atl") || counsellorKeyOf(r.bdeName) === counsellorKeyOf(r.team))) leaderKeyByTeam.set(r.team, r.bdeKey);
+    // Targets: mapping wins over the Manager column, so old manager names
+    // in Manual Targets still land on the January frontline team.
+    const targetById = new Map();
+    const pseudoBdes = new Map();
+    for (const t of targets.filter(r => r.month === month)) {
+      const mapped = byKey.get(t.bdeKey);
+      const team = mapped ? mapped.team : (snapshot.some(r => r.team === t.manager) ? t.manager : "Unmapped");
+      const id = `${t.bdeKey}|${team}`;
+      if (targetById.has(id)) quality.duplicateTargetKeys.push({ month, bdeKey: t.bdeKey, team });
+      targetById.set(id, t.target); // last row wins; duplicate is reported, never double-counted
+      if (!mapped && !pseudoBdes.has(id)) pseudoBdes.set(id, { bdeKey: t.bdeKey, bdeName: t.bdeName || t.bdeKey, team, reportingManager: "", productGroup: "DA", active: true, notes: "Missing from Team Mapping" });
+    }
+    for (const r of snapshot) {
+      if (!r.active) continue;
+      const isLeader = leaderKeyByTeam.get(r.team) === r.bdeKey;
+      if (!isLeader && !targetById.has(`${r.bdeKey}|${r.team}`)) quality.missingTargets.push({ month, bdeKey: r.bdeKey, bdeName: r.bdeName, team: r.team });
+    }
+    const monthSales = [];
+    for (const s of salesIn.filter(r => r.month === month)) {
+      const mapped = byKey.get(s.counsellorKey);
+      const team = mapped ? mapped.team : "Unmapped";
+      const productGroup = mapped ? mapped.productGroup : "DA";
+      const orderCount = s.bucket === "Complete/RFD" ? achievementValue(productGroup, s.amount, s.dpAmount) : 0;
+      const isSelf = mapped && leaderKeyByTeam.get(team) === s.counsellorKey;
+      if (!mapped) quality.unmappedSales.push({ month, counsellor: s.counsellor, learner: s.learner, date: s.date });
+      const row = {
+        ...s, manager: team, team, reportingManager: mapped ? mapped.reportingManager : "",
+        productGroup, orderCount, achievement: (!mapped || isSelf) ? 0 : orderCount, source: "Sales Input",
+      };
+      monthSales.push(row); sales.push(row);
+      const id = `${s.counsellorKey}|${team}`;
+      if (!mapped && !pseudoBdes.has(id)) pseudoBdes.set(id, { bdeKey: s.counsellorKey, bdeName: s.counsellor, team, reportingManager: "", productGroup, active: true, notes: "Missing from Team Mapping" });
+    }
+    const bdeDefs = [...snapshot.filter(r => r.active), ...pseudoBdes.values()];
+    const seenBde = new Set();
+    const monthBdes = [];
+    for (const def of bdeDefs) {
+      const id = `${def.bdeKey}|${def.team}`;
+      if (seenBde.has(id)) continue;
+      seenBde.add(id);
+      const rows = monthSales.filter(s => s.counsellorKey === def.bdeKey && s.team === def.team);
+      const complete = rows.filter(s => s.bucket === "Complete/RFD").length;
+      const refunds = rows.filter(s => s.bucket === "Refund Requested").length;
+      const achievement = rows.reduce((a, s) => a + s.achievement, 0);
+      const target = targetById.get(id) || 0;
+      const bde = {
+        month, manager: def.team, team: def.team, reportingManager: def.reportingManager,
+        productGroup: def.productGroup, counsellor: def.bdeName, counsellorKey: def.bdeKey,
+        totalEntries: rows.length, complete, orderCount: rows.reduce((a, s) => a + s.orderCount, 0),
+        achievement, refunds,
+        downPayment: rows.filter(s => s.bucket === "Down Payment").length,
+        loanInProgress: rows.filter(s => s.bucket === "Loan In Progress").length,
+        completedAmount: rows.filter(s => s.bucket === "Complete/RFD").reduce((a, s) => a + s.amount, 0),
+        target, achievementPct: target > 0 ? achievement / target : (achievement > 0 ? 1 : 0),
+        refundRate: rows.length ? refunds / rows.length : 0, overallRank: 0, status: "",
+        isLeader: leaderKeyByTeam.get(def.team) === def.bdeKey,
+      };
+      monthBdes.push(bde); bdeRows.push(bde);
+    }
+    const teamOrder = [...JAN_TEAMS.map(t => t.team), ...[...new Set(snapshot.map(r => r.team))].filter(t => !JAN_TEAMS.some(x => x.team === t)).sort()];
+    if (monthSales.some(s => s.team === "Unmapped") || monthBdes.some(b => b.team === "Unmapped")) teamOrder.push("Unmapped");
+    const wd = workingDayInfo(month);
+    const monthMoms = [];
+    for (const team of [...new Set(teamOrder)]) {
+      const rows = monthSales.filter(s => s.team === team);
+      const bdes = monthBdes.filter(b => b.team === team);
+      if (!snapshot.some(r => r.team === team) && !rows.length && !bdes.length) continue;
+      const meta = snapshot.find(r => r.team === team) || {};
+      const achievement = rows.reduce((a, s) => a + s.achievement, 0);
+      const target = bdes.reduce((a, b) => a + b.target, 0);
+      const refunds = rows.filter(s => s.bucket === "Refund Requested").length;
+      const activeBdes = bdes.filter(b => !b.isLeader && (b.target > 0 || b.totalEntries > 0)).length;
+      const targetTillDate = wd.total ? target * wd.elapsed / wd.total : 0;
+      const remaining = wd.total - wd.elapsed;
+      const mom = {
+        month, monthLabel: monthLabel(month), manager: team, team,
+        reportingManager: meta.reportingManager || "", productGroup: meta.productGroup || "DA",
+        rowType: "frontline", totalEntries: rows.length,
+        complete: rows.filter(s => s.bucket === "Complete/RFD").length,
+        achievement, refunds,
+        downPayment: rows.filter(s => s.bucket === "Down Payment").length,
+        loanInProgress: rows.filter(s => s.bucket === "Loan In Progress").length,
+        completedAmount: rows.filter(s => s.bucket === "Complete/RFD").reduce((a, s) => a + s.amount, 0),
+        target, achievementPct: target > 0 ? achievement / target : 0,
+        refundRate: rows.length ? refunds / rows.length : 0,
+        activeBdes, productivity: activeBdes ? achievement / activeBdes : 0,
+        totalWorkingDays: wd.total, workingDaysElapsed: wd.elapsed, targetTillDate,
+        mtdDeficit: Math.max(0, targetTillDate - achievement),
+        requiredDrr: remaining > 0 ? Math.max(0, target - achievement) / remaining : 0,
+      };
+      monthMoms.push(mom); momRows.push(mom);
+    }
+    for (const roll of JAN_ROLLUPS) {
+      const rows = monthMoms.filter(r => roll.teams.includes(r.team));
+      if (!rows.length) continue;
+      const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+      const achievement = sum("achievement"), target = sum("target"), entries = sum("totalEntries"), refunds = sum("refunds");
+      const targetTillDate = sum("targetTillDate"), remaining = wd.total - wd.elapsed;
+      rollupRows.push({
+        month, monthLabel: monthLabel(month), manager: roll.manager, team: roll.label, label: roll.label,
+        teams: roll.teams, reportingManager: "Yogesh", productGroup: "Rollup", rowType: "rollup",
+        totalEntries: entries, complete: sum("complete"), achievement, refunds,
+        downPayment: sum("downPayment"), loanInProgress: sum("loanInProgress"),
+        completedAmount: sum("completedAmount"), target,
+        achievementPct: target > 0 ? achievement / target : 0,
+        refundRate: entries ? refunds / entries : 0,
+        activeBdes: sum("activeBdes"), productivity: sum("activeBdes") ? achievement / sum("activeBdes") : 0,
+        totalWorkingDays: wd.total, workingDaysElapsed: wd.elapsed, targetTillDate,
+        mtdDeficit: Math.max(0, targetTillDate - achievement),
+        requiredDrr: remaining > 0 ? Math.max(0, target - achievement) / remaining : 0,
+      });
+    }
+  }
+  return { momRows, bdeRows, sales, rollupRows, dataQuality: quality, months };
+}
+
 async function dashboardData() {
 const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aakash"];
   let momRows, bdeRows, rawTabs, dataSource;
-  try {
+  let salesInputRows = [], teamMappingRows = [], manualTargetRows = [];
+  if (FIXTURE_FILE) {
+    // Local test fixture only: JSON { tabs: { "Sheet Name": [[...rows]] } }.
+    const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
+    const sheet = (name) => fixture.tabs?.[name] || [];
+    momRows = parseMOM(sheet("Rebuilt MOM"));
+    bdeRows = parseBDE(sheet("Rebuilt BDE Rankings"));
+    rawTabs = MANAGERS.map(m => sheet(m));
+    salesInputRows = sheet("Sales Input"); teamMappingRows = sheet("Team Mapping"); manualTargetRows = sheet("Manual Targets");
+    dataSource = "Local test fixture";
+  } else try {
     const wb = await loadWorkbookXlsx();
     const sheet = (name) => wb.get(name) || [];
     momRows = parseMOM(sheet("Rebuilt MOM"));
     bdeRows = parseBDE(sheet("Rebuilt BDE Rankings"));
     rawTabs = MANAGERS.map(m => sheet(m));
+    salesInputRows = sheet("Sales Input"); teamMappingRows = sheet("Team Mapping"); manualTargetRows = sheet("Manual Targets");
     dataSource = "Rebuilt MOM + Rebuilt BDE Rankings (XLSX export)";
   } catch (err) {
     console.error("XLSX load failed, falling back to gviz feed:", err.message);
+    const optionalCsv = (name) => loadSheetCsv(name).catch(() => []);
     [momRows, bdeRows, ...rawTabs] = await Promise.all([
       loadSheetCsv("Rebuilt MOM").then(parseMOM),
       loadSheetCsv("Rebuilt BDE Rankings").then(parseBDE),
       ...MANAGERS.map(m => loadSheetCsv(m)),
     ]);
+    [salesInputRows, teamMappingRows, manualTargetRows] = await Promise.all([
+      optionalCsv("Sales Input"), optionalCsv("Team Mapping"), optionalCsv("Manual Targets"),
+    ]);
     dataSource = "Rebuilt MOM + Rebuilt BDE Rankings (live)";
   }
+  // Old manager/Rebuilt tabs are frozen history up to Dec 2026. January
+  // 2027 onward comes only from Sales Input + Team Mapping + Manual
+  // Targets, so a stray January row in an old tab cannot double-count.
+  momRows = momRows.filter(r => r.month < RESTRUCTURE_MONTH);
+  bdeRows = bdeRows.filter(r => r.month < RESTRUCTURE_MONTH);
   const sales = [];
   MANAGERS.forEach((manager, idx) => {
     const rows = rawTabs[idx];
@@ -317,7 +663,7 @@ const MANAGERS = ["Azhaan", "Nazim", "Priyanka", "Sneha", "Aman", "Richard", "Aa
       let month = "";
       if (c >= 1000) month = `${c}-${String(b).padStart(2,'0')}`;
       else if (a >= 1000) month = `${a}-${String(b).padStart(2,'0')}`;
-      if (!month) continue;
+      if (!month || month >= RESTRUCTURE_MONTH) continue;
       const statusRaw = clean(row[6] || "");
       const sn = statusRaw.toLowerCase().replace(/\s+/g,' ').trim();
       let bucket = "Other";
@@ -370,7 +716,7 @@ if (bucket === "Complete/RFD") {
 // Sneha's individual orders DO count (she's not in the exclusion list).
 const achievement = ["azhaan", "nazim", "priyanka", "richard", "aman", "aakash"].includes(manager.toLowerCase())
 && counsellor.toLowerCase().trim() === manager.toLowerCase() ? 0 : orderCount;
-      sales.push({ date: dateRaw, month, manager, counsellor, learner: clean(row[2]||""), amount: totalAmount, dpAmount, bucket, status: statusRaw, orderCount, achievement });
+      sales.push({ date: dateRaw, month, manager, team: manager, reportingManager: "", productGroup: oldProductGroup(manager), counsellor, counsellorKey: counsellorKeyOf(counsellor), learner: clean(row[2]||""), amount: totalAmount, dpAmount, bucket, status: statusRaw, orderCount, achievement, source: manager });
     }
   });
   // Recalculate completedAmount from raw sales (RFD rows only)
@@ -452,12 +798,16 @@ bdeRows.forEach(bde => {
     if (m === "nazim" && month > "2026-11") return false;
     return true;
   };
-  const momRowsOut = momRows.filter(r => keepRow(r.manager, r.month));
-  const bdeRowsOut = bdeRows.filter(r => keepRow(r.manager, r.month));
-  const salesOut = sales.filter(r => keepRow(r.manager, r.month));
+  const jan = buildJanData({ salesInputRows, teamMappingRows, manualTargetRows });
+  const momRowsOut = [...momRows.filter(r => keepRow(r.manager, r.month)).map(r => ({ ...r, team: r.manager, reportingManager: "", productGroup: oldProductGroup(r.manager), rowType: "frontline" })), ...jan.momRows];
+  const bdeRowsOut = [...bdeRows.filter(r => keepRow(r.manager, r.month)).map(r => ({ ...r, team: r.manager, reportingManager: "", productGroup: oldProductGroup(r.manager) })), ...jan.bdeRows];
+  const salesOut = [...sales.filter(r => keepRow(r.manager, r.month)), ...jan.sales];
   const months = [...new Set(momRowsOut.map(r => r.month))].sort();
   const latestMonth = months.at(-1);
-  return { generatedAt: new Date().toISOString(), dataSource, latestMonth, latestMonthLabel: monthLabel(latestMonth), months, momRows: momRowsOut, bdeRows: bdeRowsOut, sales: salesOut };
+  // momRows holds frontline teams only. Richard/Aman rollups live in
+  // rollupRows as views, so KPI, funnel, summary and chart totals that
+  // sum momRows can never double-count them.
+  return { generatedAt: new Date().toISOString(), dataSource, latestMonth, latestMonthLabel: monthLabel(latestMonth), months, momRows: momRowsOut, rollupRows: jan.rollupRows, bdeRows: bdeRowsOut, sales: salesOut, dataQuality: jan.dataQuality };
 }
 
 async function sendEmail(subject, htmlBody) {
@@ -513,7 +863,7 @@ function buildEmailHtml(data) {
   const alertSection = refundAlerts.length > 0
     ? `<div style="margin:24px 0;padding:16px 20px;background:#fff1f2;border-left:4px solid #b42318;border-radius:6px"><div style="font-weight:700;color:#b42318;margin-bottom:8px">⚠️ Refund Rate Alert (above 15%)</div>${refundAlerts.map(r => `<div style="color:#b42318;font-size:14px;margin:4px 0">• ${r.manager}: ${(r.refundRate * 100).toFixed(1)}% refund rate</div>`).join("")}</div>`
     : `<div style="margin:24px 0;padding:16px 20px;background:#f0fdf4;border-left:4px solid #15803d;border-radius:6px"><div style="color:#15803d;font-weight:600">✅ All refund rates within 15% threshold</div></div>`;
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"/></head><body style="margin:0;padding:0;background:#f5f7fb;font-family:Inter,Arial,sans-serif"><div style="max-width:600px;margin:0 auto;padding:24px 16px"><div style="background:#101828;border-radius:12px 12px 0 0;padding:24px 28px"><div style="display:flex;align-items:center;gap:12px"><div style="width:40px;height:40px;background:#e53935;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:14px">CN</div><div><div style="color:#fff;font-size:18px;font-weight:700">Yogesh's Sales Desk</div><div style="color:#8090a8;font-size:12px">Daily Summary · ${dateStr}</div></div></div></div><div style="background:#fff;padding:24px 28px;border-left:1px solid #dce3ed;border-right:1px solid #dce3ed"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#687386;margin-bottom:12px">Overall · ${monthLabel(latest)}</div><div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:120px;background:#f5f7fb;border-radius:8px;padding:14px 16px"><div style="font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Achievement</div><div style="font-size:28px;font-weight:700;color:${achColor};margin:6px 0 2px">${totalAch.toFixed(1)}</div><div style="font-size:12px;color:#687386">${totalPct}% of ${totalTgt} target</div></div><div style="flex:1;min-width:120px;background:#f5f7fb;border-radius:8px;padding:14px 16px"><div style="font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Total Target</div><div style="font-size:28px;font-weight:700;color:#14213d;margin:6px 0 2px">${totalTgt}</div><div style="font-size:12px;color:#687386">${monthLabel(latest)}</div></div></div></div><div style="background:#fff;padding:0 28px 24px;border-left:1px solid #dce3ed;border-right:1px solid #dce3ed"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#687386;padding:20px 0 12px">Manager Breakdown</div><table style="width:100%;border-collapse:collapse;border:1px solid #edf1f6;border-radius:8px;overflow:hidden"><thead><tr style="background:#f5f7fb"><th style="padding:10px 14px;text-align:left;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Manager</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Ach / Target</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Ach %</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">MTD Deficit</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Refund %</th></tr></thead><tbody>${managerRows}</tbody></table></div><div style="background:#fff;padding:0 28px 8px;border-left:1px solid #dce3ed;border-right:1px solid #dce3ed">${alertSection}</div><div style="background:#f5f7fb;border:1px solid #dce3ed;border-top:none;border-radius:0 0 12px 12px;padding:16px 28px;text-align:center"><div style="font-size:11px;color:#687386">Auto-generated by <strong>Yogesh's Sales Desk</strong> · <a href="https://cn-sales-dashboard-production.up.railway.app" style="color:#087f8c">Open Dashboard</a></div></div></div></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"/></head><body style="margin:0;padding:0;background:#f5f7fb;font-family:Inter,Arial,sans-serif"><div style="max-width:600px;margin:0 auto;padding:24px 16px"><div style="background:#101828;border-radius:12px 12px 0 0;padding:24px 28px"><div style="display:flex;align-items:center;gap:12px"><div style="width:40px;height:40px;background:#e53935;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:14px">CN</div><div><div style="color:#fff;font-size:18px;font-weight:700">Yogesh's Sales Desk</div><div style="color:#8090a8;font-size:12px">Daily Summary · ${dateStr}</div></div></div></div><div style="background:#fff;padding:24px 28px;border-left:1px solid #dce3ed;border-right:1px solid #dce3ed"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#687386;margin-bottom:12px">Overall · ${monthLabel(latest)}</div><div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:120px;background:#f5f7fb;border-radius:8px;padding:14px 16px"><div style="font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Achievement</div><div style="font-size:28px;font-weight:700;color:${achColor};margin:6px 0 2px">${totalAch.toFixed(1)}</div><div style="font-size:12px;color:#687386">${totalPct}% of ${totalTgt} target</div></div><div style="flex:1;min-width:120px;background:#f5f7fb;border-radius:8px;padding:14px 16px"><div style="font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Total Target</div><div style="font-size:28px;font-weight:700;color:#14213d;margin:6px 0 2px">${totalTgt}</div><div style="font-size:12px;color:#687386">${monthLabel(latest)}</div></div></div></div><div style="background:#fff;padding:0 28px 24px;border-left:1px solid #dce3ed;border-right:1px solid #dce3ed"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#687386;padding:20px 0 12px">Team Breakdown</div><table style="width:100%;border-collapse:collapse;border:1px solid #edf1f6;border-radius:8px;overflow:hidden"><thead><tr style="background:#f5f7fb"><th style="padding:10px 14px;text-align:left;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Manager</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Ach / Target</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Ach %</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">MTD Deficit</th><th style="padding:10px 14px;text-align:center;font-size:11px;color:#687386;font-weight:700;text-transform:uppercase">Refund %</th></tr></thead><tbody>${managerRows}</tbody></table></div><div style="background:#fff;padding:0 28px 8px;border-left:1px solid #dce3ed;border-right:1px solid #dce3ed">${alertSection}</div><div style="background:#f5f7fb;border:1px solid #dce3ed;border-top:none;border-radius:0 0 12px 12px;padding:16px 28px;text-align:center"><div style="font-size:11px;color:#687386">Auto-generated by <strong>Yogesh's Sales Desk</strong> · <a href="https://cn-sales-dashboard-production.up.railway.app" style="color:#087f8c">Open Dashboard</a></div></div></div></body></html>`;
 }
 
 function buildWhatsAppMessage(data) {
@@ -535,7 +885,7 @@ function buildWhatsAppMessage(data) {
   const alertLines = refundAlerts.length > 0
     ? `⚠️ *REFUND ALERTS*\n${refundAlerts.map(r => `• ${r.manager}: ${(r.refundRate * 100).toFixed(1)}% refund rate`).join("\n")}`
     : `✅ *All refund rates within 15%*`;
-  return `🎯 *Sales Desk — Daily Summary*\n📅 ${dateStr}\n\n━━━━━━━━━━━━━━━━━━━━\n📊 *OVERALL* ${achEmoji}\nAchievement: *${totalAch.toFixed(1)} / ${totalTgt}* (${totalPct}%)\n\n━━━━━━━━━━━━━━━━━━━━\n👥 *MANAGER BREAKDOWN*\n${managerLines}\n\n━━━━━━━━━━━━━━━━━━━━\n${alertLines.trim()}\n\n━━━━━━━━━━━━━━━━━━━━\n🔗 _Open Dashboard_\nhttps://cn-sales-dashboard-production.up.railway.app`;
+  return `🎯 *Sales Desk — Daily Summary*\n📅 ${dateStr}\n\n━━━━━━━━━━━━━━━━━━━━\n📊 *OVERALL* ${achEmoji}\nAchievement: *${totalAch.toFixed(1)} / ${totalTgt}* (${totalPct}%)\n\n━━━━━━━━━━━━━━━━━━━━\n👥 *TEAM BREAKDOWN*\n${managerLines}\n\n━━━━━━━━━━━━━━━━━━━━\n${alertLines.trim()}\n\n━━━━━━━━━━━━━━━━━━━━\n🔗 _Open Dashboard_\nhttps://cn-sales-dashboard-production.up.railway.app`;
 }
 
 function scheduleDaily() {
@@ -612,5 +962,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Sales dashboard running at http://localhost:${PORT}`);
-  scheduleDaily();
+  if (!DISABLE_NOTIFICATIONS) scheduleDaily();
+  else console.log("Notifications disabled (DISABLE_NOTIFICATIONS=1)");
 });
