@@ -457,8 +457,8 @@ async function loadAll(){
     const r=await fetch('/api/data');
     if(!r.ok)throw new Error(`Server error: HTTP ${r.status}`);
     const json=await r.json();
-    state.mom=json.momRows.map(r=>({month:r.month,manager:r.manager,team:r.team||r.manager,productGroup:r.productGroup||'',reportingManager:r.reportingManager||'',entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,activeBdes:r.activeBdes,twd:r.totalWorkingDays,ewd:r.workingDaysElapsed,ttd:r.targetTillDate,deficit:r.mtdDeficit,reqDrr:r.requiredDrr}));
-    state.rollups=(json.rollupRows||[]).map(r=>({month:r.month,manager:r.manager,label:r.label||r.team,teams:r.teams||[],entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,activeBdes:r.activeBdes,twd:r.totalWorkingDays,ewd:r.workingDaysElapsed,ttd:r.targetTillDate,deficit:r.mtdDeficit,reqDrr:r.requiredDrr}));
+    state.mom=json.momRows.map(r=>({month:r.month,manager:r.manager,team:r.team||r.manager,productGroup:r.productGroup||'',role:r.role||'',reportingManager:r.reportingManager||'',entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,activeBdes:r.activeBdes,twd:r.totalWorkingDays,ewd:r.workingDaysElapsed,ttd:r.targetTillDate,deficit:r.mtdDeficit,reqDrr:r.requiredDrr}));
+    state.rollups=(json.rollupRows||[]).map(r=>({month:r.month,manager:r.manager,label:r.label||r.team,role:r.role||'',teams:r.teams||[],entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,activeBdes:r.activeBdes,twd:r.totalWorkingDays,ewd:r.workingDaysElapsed,ttd:r.targetTillDate,deficit:r.mtdDeficit,reqDrr:r.requiredDrr}));
     state.dataQuality=json.dataQuality||null;
     state.bde=json.bdeRows.map(r=>({month:r.month,manager:r.manager,team:r.team||r.manager,productGroup:r.productGroup||'',counsellor:r.counsellor,key:r.counsellorKey,entries:r.totalEntries,complete:r.complete,achievement:r.achievement,refunds:r.refunds,down:r.downPayment,loan:r.loanInProgress,amount:r.completedAmount,target:r.target,achPct:r.achievementPct,refRate:r.refundRate,rank:r.overallRank,status:r.status}));
     state.sales=json.sales||[];
@@ -604,19 +604,26 @@ function renderFunnel(rows){
 }
 function renderMOM(rows){
   const jan=isNewMonth(state.month);
-  document.getElementById('momEyebrow').textContent=jan?'Frontline team view':'Manager view';
+  document.getElementById('momEyebrow').textContent=jan?'TL and ATL performance':'Manager view';
   document.getElementById('momTeamHead').textContent=jan?'Team':'Manager';
-  document.getElementById('momRows').innerHTML=[...rows].sort((a,b)=>b.achPct-a.achPct).map(r=>`<tr>
-    <td><strong>${r.manager}</strong></td><td class="r">${fmt(r.entries)}</td><td class="r">${fmt(r.complete)}</td>
+  const momRow=(r,rank)=>`<tr>
+    <td><strong>${jan?rank+'. ':''}${r.manager}</strong>${jan&&r.role?` <span style="color:var(--muted);font-size:11px">${r.role}</span>`:''}</td><td class="r">${fmt(r.entries)}</td><td class="r">${fmt(r.complete)}</td>
     <td class="r">${fmtAch(r.achievement)}</td><td class="r">${fmt(r.target)}</td>
     <td style="min-width:180px"><div class="bar-track" style="height:10px"><div class="bar-fill" style="width:${Math.min(100,r.achPct*100).toFixed(1)}%;background:${barColor(r.achPct)}"></div></div>
     <span class="${clsPct(r.achPct)}" style="font-size:13px;font-weight:700">${pct(r.achPct)}</span></td>
     <td class="r ${r.deficit>0?'bad':'good'}">${r.deficit.toFixed(1)}</td>
     <td class="r">${r.reqDrr.toFixed(1)}</td>
     <td class="r ${r.refRate>=0.2?'bad':'good'}">${pct(r.refRate)}</td>
-  </tr>`).join('');
+  </tr>`;
+  if(jan){
+    const group=(title,role)=>{const list=rows.filter(r=>r.role===role).sort((a,b)=>b.achPct-a.achPct||b.achievement-a.achievement);return list.length?`<tr><td colspan="9" style="background:var(--surface-2,#f3f4f6);font-weight:800;padding-top:10px;padding-bottom:10px">${title}</td></tr>`+list.map((r,i)=>momRow(r,i+1)).join(''):''};
+    const other=rows.filter(r=>r.role!=='TL'&&r.role!=='ATL').sort((a,b)=>b.achPct-a.achPct);
+    document.getElementById('momRows').innerHTML=group('TL Performance','TL')+group('ATL Performance','ATL')+other.map((r,i)=>momRow(r,i+1)).join('');
+  }else{
+    document.getElementById('momRows').innerHTML=[...rows].sort((a,b)=>b.achPct-a.achPct).map((r,i)=>momRow(r,i+1)).join('');
+  }
   const rolls=state.rollups.filter(r=>r.month===state.month);
-  document.getElementById('rollupRows').innerHTML=rolls.length?`<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Reporting rollups (view only, not added to total)</div>`+rolls.map(r=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px"><span><strong>${r.label}</strong> <span style="color:var(--muted);font-size:11px">${r.teams.join(' + ')}</span></span><span>${fmtAch(r.achievement)} / ${fmt(r.target)} (${pct(r.achPct)}) · RFD ${fmt(r.complete)} · Refund ${pct(r.refRate)}</span></div>`).join(''):'';
+  document.getElementById('rollupRows').innerHTML=rolls.length?`<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Senior manager and reporting view (not ranked with TLs, not added to total)</div>`+rolls.map(r=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px"><span><strong>${r.label}</strong> <span style="color:var(--muted);font-size:11px">${r.teams.join(' + ')}</span></span><span>${fmtAch(r.achievement)} / ${fmt(r.target)} (${pct(r.achPct)}) · RFD ${fmt(r.complete)} · Refund ${pct(r.refRate)}</span></div>`).join(''):'';
 }
 
 function renderPace(rows){

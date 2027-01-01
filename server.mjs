@@ -31,19 +31,19 @@ const FIXTURE_FILE = process.env.SALES_DASHBOARD_FIXTURE_JSON || "";
 // This built-in January snapshot is only a fallback if the Team Mapping
 // tab is absent or empty, so the dashboard still works before sheet setup.
 const JAN_TEAMS = [
-  { team: "Nancy", leaderKey: "nancy", productGroup: "Student", reportingManager: "Aman", bdes: ["Sourav", "Vani", "Ansh"] },
-  { team: "Pranjali", leaderKey: "pranjali", productGroup: "Student", reportingManager: "Aman", bdes: ["Alisha", "Shubham B", "Tejas"] },
-  { team: "Aman", leaderKey: "aman", productGroup: "Student", reportingManager: "Yogesh", bdes: ["Sushant", "Abhinav", "Anshul", "Aryan", "Shalini", "Varsha", "Tanishika"] },
-  { team: "Aakash", leaderKey: "aakash", productGroup: "Gen AI JB", reportingManager: "Richard", bdes: ["Subham", "Rudraksh", "Samuel", "Neelesh", "Soumendu", "Charu", "Giriraj"] },
-  { team: "Rishab", leaderKey: "rishab", productGroup: "DA", reportingManager: "Richard", bdes: ["Palak", "Gevi", "Reasul"] },
-  { team: "Toffa", leaderKey: "toffa", productGroup: "DA", reportingManager: "Richard", bdes: ["Amrinder", "Vansh", "Ayush", "Divya", "Uday"] },
-  { team: "Priyanka", leaderKey: "priyanka", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Hemant", "Daksh", "Sameer", "Kushal", "Harsh", "Tushar", "Gurleen", "Shraddha", "Randeep"] },
-  { team: "Azhaan", leaderKey: "azhaan", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Sanchit", "Siddharth", "Bhugarb", "Rishabh", "Harshit", "Disha", "Anushka", "Bhavi", "Priyanshu"] },
-  { team: "Ishanvi", leaderKey: "ishanvi", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Riya", "Arpit", "Soham"] },
+  { team: "Nancy", role: "ATL", leaderKey: "nancy", productGroup: "Student", reportingManager: "Aman", bdes: ["Sourav", "Vani", "Ansh"] },
+  { team: "Pranjali", role: "ATL", leaderKey: "pranjali", productGroup: "Student", reportingManager: "Aman", bdes: ["Alisha", "Shubham B", "Tejas"] },
+  { team: "Aman", role: "TL", leaderKey: "aman", productGroup: "Student", reportingManager: "Yogesh", bdes: ["Sushant", "Abhinav", "Anshul", "Aryan", "Shalini", "Varsha", "Tanishika"] },
+  { team: "Aakash", role: "TL", leaderKey: "aakash", productGroup: "Gen AI JB", reportingManager: "Richard", bdes: ["Subham", "Rudraksh", "Samuel", "Neelesh", "Soumendu", "Charu", "Giriraj"] },
+  { team: "Rishab", role: "ATL", leaderKey: "rishab", productGroup: "DA", reportingManager: "Richard", bdes: ["Palak", "Gevi", "Reasul"] },
+  { team: "Toffa", role: "ATL", leaderKey: "toffa", productGroup: "DA", reportingManager: "Richard", bdes: ["Amrinder", "Vansh", "Ayush", "Divya", "Uday"] },
+  { team: "Priyanka", role: "TL", leaderKey: "priyanka", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Hemant", "Daksh", "Sameer", "Kushal", "Harsh", "Tushar", "Gurleen", "Shraddha", "Randeep"] },
+  { team: "Azhaan", role: "TL", leaderKey: "azhaan", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Sanchit", "Siddharth", "Bhugarb", "Rishabh", "Harshit", "Disha", "Anushka", "Bhavi", "Priyanshu"] },
+  { team: "Ishanvi", role: "ATL", leaderKey: "ishanvi", productGroup: "DA", reportingManager: "Yogesh", bdes: ["Riya", "Arpit", "Soham"] },
 ];
 const JAN_ROLLUPS = [
-  { manager: "Richard", label: "Richard Rollup", teams: ["Aakash", "Rishab", "Toffa"] },
-  { manager: "Aman", label: "Aman Rollup", teams: ["Aman", "Nancy", "Pranjali"] },
+  { manager: "Richard", role: "Senior Manager", label: "Richard (Senior Manager)", teams: ["Aakash", "Rishab", "Toffa"] },
+  { manager: "Aman", role: "TL Rollup", label: "Aman Student Rollup", teams: ["Aman", "Nancy", "Pranjali"] },
 ];
 // Spelling variants seen in the sheet/plan. Shubham B (Student, Pranjali)
 // and Subham (Gen AI JB, Aakash) are treated as two different people, as
@@ -61,7 +61,7 @@ function counsellorKeyOf(name) {
 function builtInMappingRows() {
   const rows = [];
   for (const t of JAN_TEAMS) {
-    rows.push({ effectiveMonth: RESTRUCTURE_MONTH, bdeKey: t.leaderKey, bdeName: t.team, team: t.team, reportingManager: t.reportingManager, productGroup: t.productGroup, active: true, notes: "TL/ATL" });
+    rows.push({ effectiveMonth: RESTRUCTURE_MONTH, bdeKey: t.leaderKey, bdeName: t.team, team: t.team, reportingManager: t.reportingManager, productGroup: t.productGroup, active: true, notes: t.role });
     for (const bde of t.bdes) rows.push({ effectiveMonth: RESTRUCTURE_MONTH, bdeKey: counsellorKeyOf(bde), bdeName: bde, team: t.team, reportingManager: t.reportingManager, productGroup: t.productGroup, active: true, notes: "" });
   }
   return rows;
@@ -567,6 +567,7 @@ function buildJanData({ salesInputRows, teamMappingRows, manualTargetRows }) {
       const mom = {
         month, monthLabel: monthLabel(month), manager: team, team,
         reportingManager: meta.reportingManager || "", productGroup: meta.productGroup || "DA",
+        role: (JAN_TEAMS.find(t => t.team === team) || {}).role || ((snapshot.find(r => r.team === team && /^(tl|atl)$/i.test(clean(r.notes))) || {}).notes || ""),
         rowType: "frontline", totalEntries: rows.length,
         complete: rows.filter(s => s.bucket === "Complete/RFD").length,
         achievement, refunds,
@@ -590,7 +591,7 @@ function buildJanData({ salesInputRows, teamMappingRows, manualTargetRows }) {
       const targetTillDate = sum("targetTillDate"), remaining = wd.total - wd.elapsed;
       rollupRows.push({
         month, monthLabel: monthLabel(month), manager: roll.manager, team: roll.label, label: roll.label,
-        teams: roll.teams, reportingManager: "Yogesh", productGroup: "Rollup", rowType: "rollup",
+        teams: roll.teams, reportingManager: "Yogesh", productGroup: "Rollup", role: roll.role, rowType: "rollup",
         totalEntries: entries, complete: sum("complete"), achievement, refunds,
         downPayment: sum("downPayment"), loanInProgress: sum("loanInProgress"),
         completedAmount: sum("completedAmount"), target,
