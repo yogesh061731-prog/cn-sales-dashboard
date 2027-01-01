@@ -622,8 +622,8 @@ function renderMOM(rows){
   }else{
     document.getElementById('momRows').innerHTML=[...rows].sort((a,b)=>b.achPct-a.achPct).map((r,i)=>momRow(r,i+1)).join('');
   }
-  const rolls=state.rollups.filter(r=>r.month===state.month);
-  document.getElementById('rollupRows').innerHTML=rolls.length?`<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Senior manager and reporting view (not ranked with TLs, not added to total)</div>`+rolls.map(r=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px"><span><strong>${r.label}</strong> <span style="color:var(--muted);font-size:11px">${r.teams.join(' + ')}</span></span><span>${fmtAch(r.achievement)} / ${fmt(r.target)} (${pct(r.achPct)}) · RFD ${fmt(r.complete)} · Refund ${pct(r.refRate)}</span></div>`).join(''):'';
+  const rolls=state.rollups.filter(r=>r.month===state.month&&r.manager==='Richard');
+  document.getElementById('rollupRows').innerHTML=rolls.length?rolls.map(r=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px"><span><strong>${r.label}</strong> <span style="color:var(--muted);font-size:11px">${r.teams.join(' + ')}</span></span><span>${fmtAch(r.achievement)} / ${fmt(r.target)} (${pct(r.achPct)}) · RFD ${fmt(r.complete)} · Refund ${pct(r.refRate)}</span></div>`).join(''):'';
 }
 
 function renderPace(rows){
