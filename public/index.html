@@ -142,17 +142,6 @@ td.r,th.r{text-align:right}
 </head>
 <body>
 
-<div id="loginScreen">
-  <div class="login-box">
-    <div class="login-logo">CN</div>
-    <div class="login-title">Yogesh's Sales Desk</div>
-    <div class="login-sub">Coding Ninjas · Senior Manager Dashboard</div>
-    <input class="login-input" id="emailInput" type="email" placeholder="Enter your email" style="margin-bottom:10px"/>
-    <input class="login-input" id="pwdInput" type="password" placeholder="Enter password" maxlength="20"/>
-    <button class="login-btn" onclick="checkPwd()">Unlock Dashboard</button>
-    <div class="login-err" id="loginErr"></div>
-  </div>
-</div>
 
 <div class="modal-overlay" id="modalOverlay" style="display:none" onclick="if(event.target===this)closeModal()">
   <div class="modal">
@@ -433,20 +422,6 @@ function parseDateToTs(s){if(!s)return 0;const str=String(s).trim();const sep=st
 
 let state={mom:[],rollups:[],bde:[],sales:[],month:null,dataQuality:null};
 let trendChart=null,statusChart=null,trackerChart=null,activeFilter='All';
-
-// ── Auth ─────────────────────────────────────────────────────
-function checkPwd(){
-  const email=document.getElementById('emailInput').value.trim().toLowerCase();
-  const pwd=document.getElementById('pwdInput').value;
-  const err=document.getElementById('loginErr');
-  if(!ALLOWED_EMAILS.includes(email)){err.textContent='This email is not authorised.';return;}
-  if(pwd!=='CN2026'){err.textContent='Incorrect password.';document.getElementById('pwdInput').value='';document.getElementById('pwdInput').focus();return;}
-  document.getElementById('loginScreen').style.display='none';
-  sessionStorage.setItem('cn_auth','1');
-  loadAll();
-}
-document.getElementById('emailInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('pwdInput').focus();});
-document.getElementById('pwdInput').addEventListener('keydown',e=>{if(e.key==='Enter')checkPwd();});
 
 // ── Load data ─────────────────────────────────────────────────
 async function loadAll(){
@@ -1386,9 +1361,7 @@ if(localStorage.getItem('cn_theme')==='dark'){document.body.classList.add('dark'
 document.getElementById('monthSelect').addEventListener('change',e=>{state.month=e.target.value;renderAll();});
 document.getElementById('reportMonths').addEventListener('change',()=>{saveReportSettings();refreshBdeChecklist();});
 
-if(sessionStorage.getItem('cn_auth')==='1'){
-  document.getElementById('loginScreen').style.display='none';loadAll();
-}else{document.getElementById('emailInput').focus();}
+loadAll();
 </script>
 </body>
 </html>

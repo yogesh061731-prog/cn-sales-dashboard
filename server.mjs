@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import crypto from "node:crypto";
 
 try {
   const { readFileSync } = await import("node:fs");
@@ -19,6 +20,63 @@ const PUBLIC_DIR = path.join(__dirname, "public");
 const SHEET_ID = "1tXZjag4kJYqO2ZG5EXwKp559dkUiC3lgoSRiEs1yA-4";
 const PORT = Number(process.env.PORT || 4173);
 const RESTRUCTURE_MONTH = "2027-01";
+// Simple manager login (Yogesh, 2027-01-02): official email allowlist plus
+// one shared team password. Password and session secret are read from
+// config.local.json on Yogesh's Mac only and are never pushed to GitHub.
+let LOCAL_CONFIG = {};
+try { LOCAL_CONFIG = JSON.parse(readFileSync(path.join(__dirname, "config.local.json"), "utf8")); } catch {}
+const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || LOCAL_CONFIG.dashboardPassword || "";
+const SESSION_SECRET = process.env.SESSION_SECRET || LOCAL_CONFIG.sessionSecret || "";
+const ALLOWED_EMAILS = new Set([
+  "yogesh.gautam01@codingninjas.com",
+  "richard.daniel@codingninjas.com",
+  "aman.jaiswal@codingninjas.com",
+  "aakash.kumar@codingninjas.com",
+  "priyanka.jaiswal@codingninjas.com",
+  "azhaan.yezdani@codingninjas.com",
+  "nancy.k@codingninjas.com",
+  "pranjali.j@codingninjas.com",
+  "rishab.r@codingninjas.com",
+  "toffa@codingninjas.com",
+  "ishanvi.b@codingninjas.com",
+]);
+const SESSION_COOKIE = "cn_sales_session";
+function b64url(buf) { return Buffer.from(buf).toString("base64url"); }
+function signSession(email) {
+  const payload = b64url(JSON.stringify({ email, exp: Date.now() + 12 * 60 * 60 * 1000 }));
+  const sig = crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+function sessionEmail(req) {
+  if (!SESSION_SECRET) return "";
+  const cookie = String(req.headers.cookie || "").split(";").map(x => x.trim()).find(x => x.startsWith(SESSION_COOKIE + "="));
+  if (!cookie) return "";
+  const value = decodeURIComponent(cookie.slice(SESSION_COOKIE.length + 1));
+  const [payload, sig] = value.split(".");
+  if (!payload || !sig) return "";
+  const expected = crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return "";
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!data.email || data.exp < Date.now() || !ALLOWED_EMAILS.has(String(data.email).toLowerCase())) return "";
+    return String(data.email).toLowerCase();
+  } catch { return ""; }
+}
+function loginPage() {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yogesh's Sales Desk</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101828;font-family:Arial,sans-serif}.box{background:#1a2235;border:1px solid #2a3347;border-radius:16px;padding:40px 36px;width:min(380px,calc(100vw - 32px));text-align:center;color:#fff;box-sizing:border-box}.logo{width:52px;height:52px;background:#d32f2f;border-radius:12px;display:grid;place-items:center;font-weight:800;margin:0 auto 20px}.sub{color:#8090a8;font-size:13px;margin:8px 0 24px}input{width:100%;height:44px;background:#0d1626;border:1px solid #2a3347;border-radius:8px;color:#fff;font-size:15px;padding:0 16px;outline:none;box-sizing:border-box;margin-bottom:10px}button{width:100%;height:44px;background:#d32f2f;border:none;border-radius:8px;color:#fff;font-size:15px;font-weight:700;cursor:pointer}.err{color:#f87171;font-size:13px;min-height:20px;margin-top:12px}</style></head><body><form class="box" id="f"><div class="logo">CN</div><h2>Yogesh's Sales Desk</h2><div class="sub">Login with your official Coding Ninjas email ID.</div><input id="email" type="email" placeholder="Official email ID" autocomplete="username" required><input id="password" type="password" placeholder="Password" autocomplete="current-password" required><button>Unlock Dashboard</button><div class="err" id="err"></div></form><script>document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const res=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('email').value,password:document.getElementById('password').value})});if(res.ok){location.href='/';return;}const d=await res.json().catch(()=>({}));document.getElementById('err').textContent=d.error||'Login failed.';});</script></body></html>`;
+}
+async function readJsonBody(req) {
+  let body = "";
+  for await (const chunk of req) { body += chunk; if (body.length > 20000) throw new Error("Body too large"); }
+  return JSON.parse(body || "{}");
+}
+function passwordMatches(input) {
+  if (!DASHBOARD_PASSWORD) return false;
+  const a = Buffer.from(String(input || ""));
+  const b = Buffer.from(DASHBOARD_PASSWORD);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 const DISABLE_NOTIFICATIONS = process.env.DISABLE_NOTIFICATIONS === "1";
 const FIXTURE_FILE = process.env.SALES_DASHBOARD_FIXTURE_JSON || "";
 
@@ -926,9 +984,37 @@ function contentType(filePath) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${PORT}`);
+    if (url.pathname === "/login") {
+      if (sessionEmail(req)) { res.writeHead(302, { Location: "/" }); res.end(); return; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(loginPage());
+      return;
+    }
+    if (url.pathname === "/auth/login" && req.method === "POST") {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      if (!DASHBOARD_PASSWORD || !SESSION_SECRET) { res.writeHead(503); res.end(JSON.stringify({ error: "Login is not configured yet." })); return; }
+      const body = await readJsonBody(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!ALLOWED_EMAILS.has(email) || !passwordMatches(body.password)) {
+        res.writeHead(403); res.end(JSON.stringify({ error: "Email or password is incorrect." })); return;
+      }
+      const secure = String(req.headers["x-forwarded-proto"] || "").includes("https") || String(req.headers.host || "").includes("ngrok");
+      res.writeHead(200, { "Set-Cookie": `${SESSION_COOKIE}=${encodeURIComponent(signSession(email))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${secure ? "; Secure" : ""}` });
+      res.end(JSON.stringify({ ok: true, email }));
+      return;
+    }
+    if (url.pathname === "/logout") {
+      res.writeHead(302, { Location: "/login", "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
+      res.end();
+      return;
+    }
+    if (!sessionEmail(req)) {
+      if (url.pathname.startsWith("/api/")) { res.writeHead(401, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "Login required" })); return; }
+      res.writeHead(302, { Location: "/login" }); res.end(); return;
+    }
     if (url.pathname === "/api/data") {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Cache-Control", "no-store");
       res.end(JSON.stringify(await dashboardData()));
       return;
     }
